@@ -6,9 +6,31 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Load .env from root or local
+// Load .env from root or local (does not override already-set platform env vars)
 dotenv.config({ path: path.resolve(__dirname, '../../../../.env') });
+dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 dotenv.config();
+
+const hasExplicitProductionDbVars = Boolean(process.env.DB_USER && process.env.DB_NAME);
+const productionConnection: Knex.StaticConnectionConfig | string = hasExplicitProductionDbVars
+  ? {
+      host: process.env.DB_HOST || 'localhost',
+      port: Number(process.env.DB_PORT) || 3306,
+      user: process.env.DB_USER,
+      password: process.env.DB_PASSWORD,
+      database: process.env.DB_NAME,
+      charset: 'utf8mb4',
+      connectTimeout: 20000,
+    }
+  : process.env.DATABASE_URL || {
+      host: process.env.DB_HOST || 'localhost',
+      port: Number(process.env.DB_PORT) || 3306,
+      user: process.env.DB_USER,
+      password: process.env.DB_PASSWORD,
+      database: process.env.DB_NAME,
+      charset: 'utf8mb4',
+      connectTimeout: 20000,
+    };
 
 const knexConfig: { [key: string]: Knex.Config } = {
   development: {
@@ -52,15 +74,7 @@ const knexConfig: { [key: string]: Knex.Config } = {
   },
   production: {
     client: 'mysql2',
-    connection: process.env.DATABASE_URL || {
-      host: process.env.DB_HOST || '127.0.0.1',
-      port: Number(process.env.DB_PORT) || 3306,
-      user: process.env.DB_USER,
-      password: process.env.DB_PASSWORD,
-      database: process.env.DB_NAME,
-      charset: 'utf8mb4',
-      connectTimeout: 20000,
-    },
+    connection: productionConnection,
     migrations: {
       directory: path.join(__dirname, 'migrations'),
       extension: 'js',

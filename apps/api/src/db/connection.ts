@@ -1,7 +1,7 @@
 import knex from 'knex';
 import config from './knexfile.js';
 
-export const db = knex(config[process.env.NODE_ENV || 'development']);
+export const db = knex(config[process.env.NODE_ENV || 'development'] || config.production);
 
 export interface PoolStats {
   numUsed: number;

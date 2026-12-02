@@ -1,16 +1,27 @@
 import knex from 'knex';
 import { config } from '../config/index.js';
 
+const hasExplicitWorkerDbVars = Boolean(process.env.DB_USER && process.env.DB_NAME);
+
 export const db = knex({
   client: config.database.client,
-  connection: process.env.DATABASE_URL || {
-    host: config.database.host,
-    port: config.database.port,
-    user: config.database.user,
-    password: config.database.password,
-    database: config.database.database,
-    charset: 'utf8mb4',
-  },
+  connection: hasExplicitWorkerDbVars
+    ? {
+        host: config.database.host,
+        port: config.database.port,
+        user: config.database.user,
+        password: config.database.password,
+        database: config.database.database,
+        charset: 'utf8mb4',
+      }
+    : process.env.DATABASE_URL || {
+        host: config.database.host,
+        port: config.database.port,
+        user: config.database.user,
+        password: config.database.password,
+        database: config.database.database,
+        charset: 'utf8mb4',
+      },
   pool: {
     min: Number(process.env.DB_POOL_MIN) || 0,
     max: Number(process.env.DB_POOL_MAX) || 10,
