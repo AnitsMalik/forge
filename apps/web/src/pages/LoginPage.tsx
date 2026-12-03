@@ -22,6 +22,7 @@ import {
 import { useAuth } from '../context/AuthContext.js';
 import { useTheme } from '../context/ThemeContext.js';
 import { api } from '../services/api.js';
+import { InteractiveParticleBackground } from '../components/InteractiveParticleBackground.js';
 
 type AuthMode = 'login' | 'register' | 'forgot' | 'reset' | 'verify';
 
@@ -346,10 +347,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
         justifyContent: 'center',
         padding: '24px 20px',
         position: 'relative',
+        overflow: 'hidden',
       }}
     >
+      {/* Interactive Cursor-Responsive Particle Background */}
+      <InteractiveParticleBackground theme={theme} />
+
       {/* Theme Toggle Top Right */}
-      <div style={{ position: 'absolute', top: '24px', right: '24px' }}>
+      <div style={{ position: 'absolute', top: '24px', right: '24px', zIndex: 20 }}>
         <button
           onClick={toggleTheme}
           className="theme-toggle-btn"
@@ -370,6 +375,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
           padding: '36px',
           border: '1px solid rgba(139, 92, 246, 0.3)',
           boxShadow: '0 20px 50px rgba(0, 0, 0, 0.7)',
+          position: 'relative',
+          zIndex: 10,
+          backdropFilter: 'blur(16px)',
+          WebkitBackdropFilter: 'blur(16px)',
         }}
       >
         {/* Brand Header */}
