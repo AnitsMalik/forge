@@ -53,6 +53,7 @@ const __dirname = path.dirname(__filename);
 import { MetaAnalyticsScheduler } from './services/meta/analyticsScheduler.js';
 import { ConnectionHealthScheduler } from './services/connections/connectionHealthScheduler.js';
 import { PublishingWorkerScheduler } from './services/queues/publishingWorkerScheduler.js';
+import { platformOAuthConfigService } from './services/connections/platformOAuthConfig.service.js';
 
 import { cookieParser, validateCsrf } from './middleware/cookieAuth.js';
 
@@ -312,6 +313,9 @@ const server = app.listen(config.port, () => {
   console.log(`  Port:        ${config.port}`);
   console.log(`  URL:         http://localhost:${config.port}`);
   console.log(`=========================================`);
+
+  // Hydrate encrypted DB platform OAuth credentials (no server restart needed)
+  platformOAuthConfigService.hydrateOnStartup();
 
   // Start background auto-sync scheduler for Meta Analytics
   MetaAnalyticsScheduler.start();

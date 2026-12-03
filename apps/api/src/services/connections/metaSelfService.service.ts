@@ -7,6 +7,7 @@ import { metaOAuthService } from '../meta/metaOAuth.js';
 import { facebookPagesService } from '../meta/facebookPages.js';
 import { credentialVaultService } from './credentialVault.service.js';
 import { connectionService } from './connection.service.js';
+import { platformOAuthConfigService } from './platformOAuthConfig.service.js';
 import { MetaIntegrationError, normalizeMetaError } from '../meta/errors.js';
 import type { DiscoveredResource } from '@socialforge/shared';
 
@@ -136,18 +137,19 @@ export class MetaSelfService {
     // Verify brand ownership
     await connectionService.verifyBrandOwnership(tenantId, brandId);
 
-    const version = config.meta.graphApiVersion || 'v20.0';
-    const appId = config.meta.appId?.trim();
+    const metaCreds = await platformOAuthConfigService.getMetaCredentials();
+    const version = metaCreds.graphApiVersion || config.meta.graphApiVersion || 'v20.0';
+    const appId = metaCreds.appId?.trim();
     if (!appId) {
       throw new MetaIntegrationError({
         code: 'META_AUTH_REQUIRED',
         userMessage:
-          'Facebook OAuth is not configured on this server yet (META_APP_ID is missing). Please add META_APP_ID and META_APP_SECRET in your Hostinger Environment Variables, or switch to Direct API Token mode.',
+          'Facebook 1-Click OAuth is not activated on this workspace yet. Administrators can activate it in 1 click directly below, or you can connect using Direct API Token.',
         httpStatus: 400,
         isTransient: false,
       });
     }
-    const redirectUri = params.redirectUri || config.meta.oauthRedirectUri;
+    const redirectUri = params.redirectUri || metaCreds.oauthRedirectUri || config.meta.oauthRedirectUri;
 
     const state = metaOAuthService.generateState(tenantId, brandId, userId);
 

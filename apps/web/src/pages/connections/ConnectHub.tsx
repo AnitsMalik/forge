@@ -296,7 +296,7 @@ export interface ConnectHubProps {
 export const ConnectHub: React.FC<ConnectHubProps> = ({ onNavigate, initialContext }) => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { tenant, activeBrand, brands } = useAuth();
+  const { user, tenant, activeBrand, brands } = useAuth();
 
   // Primary State
   const [connectionsList, setConnectionsList] = useState<ConnectionItem[]>([]);
@@ -326,6 +326,15 @@ export const ConnectHub: React.FC<ConnectHubProps> = ({ onNavigate, initialConte
   // Reconnect Target ID & Auth Mode
   const [reconnectingConnectionId, setReconnectingConnectionId] = useState<string | null>(null);
   const [authMode, setAuthMode] = useState<'OAUTH' | 'MANUAL'>('OAUTH');
+
+  // 1-Click Platform OAuth Admin Setup (Zero Hostinger / Zero Env Var Editing)
+  const [oauthAppConfigured, setOauthAppConfigured] = useState<boolean | null>(null);
+  const [showAdminOAuthSetup, setShowAdminOAuthSetup] = useState(false);
+  const [adminOAuthClientId, setAdminOAuthClientId] = useState('');
+  const [adminOAuthClientSecret, setAdminOAuthClientSecret] = useState('');
+  const [adminOAuthMaskedSecret, setAdminOAuthMaskedSecret] = useState<string | null>(null);
+  const [adminOAuthSaving, setAdminOAuthSaving] = useState(false);
+  const [copiedCallbackUrl, setCopiedCallbackUrl] = useState(false);
 
   // Specific Credential Fields
   const [formAccessToken, setFormAccessToken] = useState('');
@@ -868,7 +877,103 @@ export const ConnectHub: React.FC<ConnectHubProps> = ({ onNavigate, initialConte
       }
     } catch (err: any) {
       setModalError(err.message || `OAuth initiation failed for ${selectedModalConnector.name}.`);
+      if (user?.isSuperAdmin && /not activated|META_APP_ID|not configured/i.test(err.message || '')) {
+        setShowAdminOAuthSetup(true);
+      }
       setModalSubmitting(false);
+    }
+  };
+
+  // Load 1-Click Platform OAuth status when opening OAuth panel for a connector
+  useEffect(() => {
+    if (!isAddModalOpen || modalStep !== 'CONFIGURE' || authMode !== 'OAUTH' || !selectedModalConnector) {
+      return;
+    }
+    const providerId = selectedModalConnector.id;
+    if (!['facebook', 'instagram', 'linkedin', 'tiktok', 'google-drive', 'google-sheets'].includes(providerId)) {
+      return;
+    }
+
+    let cancelled = false;
+    setOauthAppConfigured(null);
+    setAdminOAuthClientSecret('');
+    setCopiedCallbackUrl(false);
+
+    (async () => {
+      try {
+        const status = await api.connections.getOAuthConfigStatus(providerId);
+        if (cancelled) return;
+        const isReady = Boolean(status?.configured);
+        setOauthAppConfigured(isReady);
+
+        if (user?.isSuperAdmin) {
+          setShowAdminOAuthSetup(!isReady);
+          const allConfigs = await api.connections.listOAuthConfigs().catch(() => []);
+          if (cancelled || !Array.isArray(allConfigs)) return;
+          const normalizedKey =
+            providerId === 'facebook' || providerId === 'instagram'
+              ? 'meta'
+              : providerId === 'google-drive' || providerId === 'google-sheets'
+                ? 'google'
+                : providerId;
+          const match = allConfigs.find((c) => c.provider === normalizedKey);
+          if (match) {
+            setAdminOAuthClientId(match.clientId || '');
+            setAdminOAuthMaskedSecret(match.maskedClientSecret || null);
+          } else {
+            setAdminOAuthClientId('');
+            setAdminOAuthMaskedSecret(null);
+          }
+        }
+      } catch {
+        // Non-fatal
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAddModalOpen, modalStep, authMode, selectedModalConnector?.id, user?.isSuperAdmin]);
+
+  // Superadmin 1-Click Save & Activate OAuth App for All Users (No Hostinger / No Server Restart)
+  const handleSaveAdminOAuthConfig = async (launchImmediately = false) => {
+    if (!selectedModalConnector) return;
+    if (!adminOAuthClientId.trim()) {
+      setModalError('Please enter your App ID / Client ID first.');
+      return;
+    }
+    if (!adminOAuthClientSecret.trim() && !adminOAuthMaskedSecret) {
+      setModalError('Please enter your App Secret / Client Secret.');
+      return;
+    }
+
+    setAdminOAuthSaving(true);
+    setModalError(null);
+    try {
+      const callbackUrl = `${window.location.origin}/api/v1/connections/callback`;
+      const saved = await api.connections.saveOAuthConfig({
+        provider: selectedModalConnector.id,
+        clientId: adminOAuthClientId.trim(),
+        ...(adminOAuthClientSecret.trim() ? { clientSecret: adminOAuthClientSecret.trim() } : {}),
+        redirectUri: callbackUrl,
+      });
+
+      setOauthAppConfigured(true);
+      setAdminOAuthMaskedSecret(saved.maskedClientSecret || null);
+      setAdminOAuthClientSecret('');
+      setShowAdminOAuthSetup(false);
+      setToastMessage({
+        type: 'success',
+        message: `${selectedModalConnector.name} 1-Click OAuth is now active for all users!`,
+      });
+
+      if (launchImmediately) {
+        await handleStartOAuth();
+      }
+    } catch (err: any) {
+      setModalError(err.message || 'Failed to save OAuth configuration.');
+    } finally {
+      setAdminOAuthSaving(false);
     }
   };
 
@@ -2450,13 +2555,143 @@ export const ConnectHub: React.FC<ConnectHubProps> = ({ onNavigate, initialConte
                   {authMode === 'OAUTH' && ['facebook', 'instagram', 'linkedin', 'tiktok', 'google-drive', 'google-sheets'].includes(selectedModalConnector.id) ? (
                     <div style={{ padding: '16px', borderRadius: 'var(--radius-lg)', background: 'rgba(255, 255, 255, 0.03)', border: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: '14px' }}>
                       <div>
-                        <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                          Authorize with {selectedModalConnector.name} Official OAuth
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                          <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                            Authorize with {selectedModalConnector.name} Official OAuth
+                          </div>
+                          {user?.isSuperAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => setShowAdminOAuthSetup((prev) => !prev)}
+                              style={{
+                                background: oauthAppConfigured ? 'rgba(16, 185, 129, 0.12)' : 'rgba(245, 158, 11, 0.14)',
+                                border: oauthAppConfigured ? '1px solid rgba(16, 185, 129, 0.35)' : '1px solid rgba(245, 158, 11, 0.4)',
+                                color: oauthAppConfigured ? '#10b981' : '#f59e0b',
+                                borderRadius: '999px',
+                                padding: '3px 10px',
+                                fontSize: '0.72rem',
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              {oauthAppConfigured
+                                ? showAdminOAuthSetup
+                                  ? 'Hide Platform Setup'
+                                  : '1-Click OAuth Active • Edit'
+                                : '1-Click Platform Setup (Admin)'}
+                            </button>
+                          )}
                         </div>
                         <p style={{ margin: '4px 0 0', fontSize: '0.78rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
                           You will be redirected to {selectedModalConnector.name}'s official authorization dialog to grant required permissions. HoaspForge receives an encrypted access token directly from {selectedModalConnector.name}.
                         </p>
                       </div>
+
+                      {/* Superadmin 1-Click Platform OAuth Setup (Applies to All 100k+ Users — Zero Hostinger Setup) */}
+                      {user?.isSuperAdmin && showAdminOAuthSetup && (
+                        <div
+                          style={{
+                            padding: '14px',
+                            borderRadius: 'var(--radius-md)',
+                            background: 'rgba(139, 92, 246, 0.08)',
+                            border: '1px solid rgba(139, 92, 246, 0.35)',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '10px',
+                          }}
+                        >
+                          <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--accent-primary)' }}>
+                            One-Time Platform Setup — Works for All Users in 1 Click
+                          </div>
+                          <p style={{ margin: 0, fontSize: '0.74rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+                            Save your {selectedModalConnector.name} App credentials once here (encrypted in database). None of your clients ever need to configure keys or server variables.
+                          </p>
+
+                          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                            <div>
+                              <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}>
+                                App ID / Client ID *
+                              </label>
+                              <input
+                                type="text"
+                                value={adminOAuthClientId}
+                                onChange={(e) => setAdminOAuthClientId(e.target.value)}
+                                placeholder="e.g. 1785874552561096"
+                                style={{
+                                  width: '100%',
+                                  padding: '8px 10px',
+                                  borderRadius: 'var(--radius-sm)',
+                                  border: '1px solid var(--border-subtle)',
+                                  background: 'var(--bg-surface)',
+                                  color: 'var(--text-primary)',
+                                  fontSize: '0.8rem',
+                                  boxSizing: 'border-box',
+                                }}
+                              />
+                            </div>
+                            <div>
+                              <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}>
+                                App Secret {adminOAuthMaskedSecret ? `(Saved: ${adminOAuthMaskedSecret})` : '*'}
+                              </label>
+                              <input
+                                type="password"
+                                value={adminOAuthClientSecret}
+                                onChange={(e) => setAdminOAuthClientSecret(e.target.value)}
+                                placeholder={adminOAuthMaskedSecret ? 'Leave blank to keep saved secret' : 'Enter App Secret'}
+                                style={{
+                                  width: '100%',
+                                  padding: '8px 10px',
+                                  borderRadius: 'var(--radius-sm)',
+                                  border: '1px solid var(--border-subtle)',
+                                  background: 'var(--bg-surface)',
+                                  color: 'var(--text-primary)',
+                                  fontSize: '0.8rem',
+                                  boxSizing: 'border-box',
+                                }}
+                              />
+                            </div>
+                          </div>
+
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', padding: '7px 10px', borderRadius: 'var(--radius-sm)', background: 'rgba(0, 0, 0, 0.14)', fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              Callback URL: <code>{`${window.location.origin}/api/v1/connections/callback`}</code>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard?.writeText(`${window.location.origin}/api/v1/connections/callback`);
+                                setCopiedCallbackUrl(true);
+                                setTimeout(() => setCopiedCallbackUrl(false), 2000);
+                              }}
+                              style={{
+                                background: 'rgba(139, 92, 246, 0.18)',
+                                border: '1px solid rgba(139, 92, 246, 0.35)',
+                                color: 'var(--text-primary)',
+                                borderRadius: '6px',
+                                padding: '3px 8px',
+                                fontSize: '0.7rem',
+                                fontWeight: 600,
+                                cursor: 'pointer',
+                                flexShrink: 0,
+                              }}
+                            >
+                              {copiedCallbackUrl ? 'Copied!' : 'Copy'}
+                            </button>
+                          </div>
+
+                          <div style={{ display: 'flex', gap: '8px' }}>
+                            <button
+                              type="button"
+                              disabled={adminOAuthSaving}
+                              onClick={() => handleSaveAdminOAuthConfig(true)}
+                              className="connect-btn-gradient"
+                              style={{ flex: 1, justifyContent: 'center', padding: '9px 12px', fontSize: '0.8rem' }}
+                            >
+                              {adminOAuthSaving ? 'Activating...' : 'Save & Launch OAuth Now (1-Click)'}
+                            </button>
+                          </div>
+                        </div>
+                      )}
 
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                         <span style={{ fontSize: '0.74rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--accent-primary)' }}>

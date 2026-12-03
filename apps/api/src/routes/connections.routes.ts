@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { ConnectionsController } from '../controllers/connections.controller.js';
-import { authenticate } from '../middleware/auth.js';
+import { authenticate, requireSuperadmin } from '../middleware/auth.js';
 import { requirePlanGuard } from '../middleware/planLimits.js';
 
 const router = Router({ mergeParams: true });
@@ -17,7 +17,10 @@ router.get('/providers', ConnectionsController.listProviders);
 // 2. Health Monitoring
 router.get('/health', ConnectionsController.getTenantHealthSummary);
 
-// 3. OAuth Flow Helpers
+// 3. OAuth Flow Helpers & 1-Click Platform OAuth Config
+router.get('/oauth-config/status', ConnectionsController.getOAuthConfigStatus);
+router.get('/oauth-config', requireSuperadmin, ConnectionsController.listOAuthConfigs);
+router.post('/oauth-config', requireSuperadmin, ConnectionsController.saveOAuthConfig);
 router.post('/authorize', ConnectionsController.getAuthorizationUrl);
 router.post('/callback', ConnectionsController.handleOAuthCallback);
 

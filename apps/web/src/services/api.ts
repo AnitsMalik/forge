@@ -4686,6 +4686,45 @@ class ApiClient {
         body: JSON.stringify(payload),
       });
     },
+    getOAuthConfigStatus: (provider: string) => {
+      return this.request<{ provider: string; configured: boolean; hasSecret: boolean; apiVersion: string }>(
+        `/connections/oauth-config/status?provider=${encodeURIComponent(provider)}`
+      );
+    },
+    listOAuthConfigs: () => {
+      return this.request<
+        Array<{
+          provider: string;
+          clientId: string;
+          hasClientSecret: boolean;
+          maskedClientSecret: string | null;
+          apiVersion: string;
+          redirectUri: string;
+          configured: boolean;
+          source: string;
+        }>
+      >('/connections/oauth-config');
+    },
+    saveOAuthConfig: (payload: {
+      provider: string;
+      clientId: string;
+      clientSecret?: string;
+      apiVersion?: string;
+      redirectUri?: string;
+    }) => {
+      return this.request<{
+        provider: string;
+        clientId: string;
+        hasClientSecret: boolean;
+        maskedClientSecret: string | null;
+        apiVersion: string;
+        redirectUri: string;
+        configured: boolean;
+      }>('/connections/oauth-config', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+    },
     handleOAuthCallback: (payload: { provider: string; code: string; state?: string; brandId?: string }) => {
       return this.request<any>('/connections/callback', {
         method: 'POST',

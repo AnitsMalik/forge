@@ -13,6 +13,7 @@ import { config } from '../config/index.js';
 import { db } from '../db/connection.js';
 import { planGuardService } from '../services/billing/planGuard.service.js';
 import { PlatformVerifierService } from '../services/connections/platformVerifier.service.js';
+import { platformOAuthConfigService } from '../services/connections/platformOAuthConfig.service.js';
 
 export class ConnectionsController {
   /**
@@ -1156,6 +1157,70 @@ export class ConnectionsController {
       res.status(500).json({
         success: false,
         error: { code: 'SYNC_FAILED', message: err.message },
+      });
+    }
+  }
+
+  /**
+   * GET /api/v1/connections/oauth-config/status?provider=facebook
+   * Safe check for any authenticated user to know if 1-click OAuth is active.
+   */
+  public static async getOAuthConfigStatus(req: Request, res: Response): Promise<void> {
+    try {
+      const provider = String(req.query.provider || 'meta');
+      const status = await platformOAuthConfigService.getProviderStatus(provider);
+      res.status(200).json({ success: true, data: status });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: { code: 'OAUTH_STATUS_ERROR', message: err.message } });
+    }
+  }
+
+  /**
+   * GET /api/v1/connections/oauth-config
+   * Superadmin-only: returns platform OAuth configs with masked secrets.
+   */
+  public static async listOAuthConfigs(_req: Request, res: Response): Promise<void> {
+    try {
+      const configs = await platformOAuthConfigService.listConfigsForAdmin();
+      res.status(200).json({ success: true, data: configs });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: { code: 'OAUTH_CONFIG_LIST_ERROR', message: err.message } });
+    }
+  }
+
+  /**
+   * POST /api/v1/connections/oauth-config
+   * Superadmin-only: 1-click save & activate OAuth App credentials in encrypted DB for all users.
+   */
+  public static async saveOAuthConfig(req: Request, res: Response): Promise<void> {
+    try {
+      const { provider, clientId, clientSecret, apiVersion, redirectUri } = req.body || {};
+      if (!provider || !clientId || !String(clientId).trim()) {
+        res.status(400).json({
+          success: false,
+          error: { code: 'VALIDATION_ERROR', message: 'Provider and App ID / Client ID are required.' },
+        });
+        return;
+      }
+
+      const saved = await platformOAuthConfigService.saveConfig({
+        provider: String(provider),
+        clientId: String(clientId),
+        clientSecret: clientSecret ? String(clientSecret) : undefined,
+        apiVersion: apiVersion ? String(apiVersion) : undefined,
+        redirectUri: redirectUri !== undefined ? String(redirectUri) : undefined,
+        updatedBy: req.user?.email || req.user?.userId,
+      });
+
+      res.status(200).json({
+        success: true,
+        data: saved,
+        message: `${saved.provider.toUpperCase()} 1-Click OAuth is now active for all users.`,
+      });
+    } catch (err: any) {
+      res.status(400).json({
+        success: false,
+        error: { code: 'OAUTH_CONFIG_SAVE_ERROR', message: err.message || 'Failed to save OAuth configuration.' },
       });
     }
   }

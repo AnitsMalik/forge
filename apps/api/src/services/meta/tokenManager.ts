@@ -1,5 +1,6 @@
 import { config } from '../../config/index.js';
 import { encryptSecret, decryptSecret, maskSecret, isEncryptedSecret } from '../cryptoVault.js';
+import { platformOAuthConfigService } from '../connections/platformOAuthConfig.service.js';
 import { metaClient } from './metaClient.js';
 import { MetaIntegrationError } from './errors.js';
 
@@ -50,9 +51,10 @@ export class MetaTokenManager {
     code: string,
     redirectUri?: string
   ): Promise<{ accessToken: string; expiresIn: number }> {
-    const appId = config.meta.appId;
-    const appSecret = config.meta.appSecret;
-    const finalRedirect = redirectUri || config.meta.oauthRedirectUri;
+    const metaCreds = await platformOAuthConfigService.getMetaCredentials();
+    const appId = metaCreds.appId || config.meta.appId;
+    const appSecret = metaCreds.appSecret || config.meta.appSecret;
+    const finalRedirect = redirectUri || metaCreds.oauthRedirectUri || config.meta.oauthRedirectUri;
 
     if (code.startsWith('mock_') || config.meta.testMode) {
       return {
@@ -90,8 +92,9 @@ export class MetaTokenManager {
   public async exchangeForLongLivedToken(
     shortLivedToken: string
   ): Promise<{ accessToken: string; expiresIn: number }> {
-    const appId = config.meta.appId;
-    const appSecret = config.meta.appSecret;
+    const metaCreds = await platformOAuthConfigService.getMetaCredentials();
+    const appId = metaCreds.appId || config.meta.appId;
+    const appSecret = metaCreds.appSecret || config.meta.appSecret;
 
     if (shortLivedToken.startsWith('mock_') || config.meta.testMode) {
       return {
@@ -123,8 +126,9 @@ export class MetaTokenManager {
   }
 
   public async debugToken(inputToken: string): Promise<DebugTokenResult> {
-    const appId = config.meta.appId || '1785874552561096';
-    const appSecret = config.meta.appSecret || 'mock_secret';
+    const metaCreds = await platformOAuthConfigService.getMetaCredentials();
+    const appId = metaCreds.appId || config.meta.appId || '1785874552561096';
+    const appSecret = metaCreds.appSecret || config.meta.appSecret || 'mock_secret';
     const appToken = `${appId}|${appSecret}`;
 
     try {
