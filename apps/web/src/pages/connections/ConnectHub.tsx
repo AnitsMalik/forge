@@ -2481,16 +2481,13 @@ export const ConnectHub: React.FC<ConnectHubProps> = ({ onNavigate, initialConte
                   {/* OAUTH INFORMATION PANEL */}
                   {authMode === 'OAUTH' && ['facebook', 'instagram', 'linkedin', 'tiktok', 'google-drive', 'google-sheets'].includes(selectedModalConnector.id) ? (
                     <div style={{ padding: '16px', borderRadius: 'var(--radius-lg)', background: 'rgba(255, 255, 255, 0.03)', border: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
-                        <Zap size={18} style={{ color: '#c4b5fd', flexShrink: 0, marginTop: 2 }} />
-                        <div>
-                          <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                            Authorize with {selectedModalConnector.name} Official OAuth
-                          </div>
-                          <p style={{ margin: '4px 0 0', fontSize: '0.78rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
-                            You will be redirected to {selectedModalConnector.name}'s official authorization dialog to grant required permissions. HoaspForge receives an encrypted access token directly from {selectedModalConnector.name}.
-                          </p>
+                      <div>
+                        <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                          Authorize with {selectedModalConnector.name} Official OAuth
                         </div>
+                        <p style={{ margin: '4px 0 0', fontSize: '0.78rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+                          You will be redirected to {selectedModalConnector.name}'s official authorization dialog to grant required permissions. HoaspForge receives an encrypted access token directly from {selectedModalConnector.name}.
+                        </p>
                       </div>
 
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
