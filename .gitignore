@@ -38,6 +38,7 @@ playwright-report/
 test-results/
 *.zip
 *.tar.gz
+*.sql
 
 # OS files
 .DS_Store
