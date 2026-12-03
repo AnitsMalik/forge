@@ -11,6 +11,7 @@ import {
   CreditCard,
   Users,
   ShieldCheck,
+  Share2,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.js';
 import { WorkspaceSwitcher } from './WorkspaceSwitcher.js';
@@ -101,6 +102,32 @@ export const TopNav: React.FC<TopNavProps> = ({
             <span style={{ textTransform: 'capitalize' }}>
               {tenant?.subscriptionTier ? `${tenant.subscriptionTier.replace(/_/g, ' ')}` : 'Billing'}
             </span>
+          </button>
+        )}
+
+        {onNavigate && (
+          <button
+            type="button"
+            onClick={() => onNavigate('connections')}
+            title="Connect & Manage Social Channels"
+            className="btn btn-sm"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '6px 13px',
+              borderRadius: 'var(--radius-md)',
+              background: 'rgba(14, 165, 233, 0.12)',
+              border: '1px solid rgba(14, 165, 233, 0.35)',
+              color: 'var(--text-primary)',
+              fontSize: '0.8rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+              transition: 'all 0.2s ease',
+            }}
+          >
+            <Share2 size={15} color="#0EA5E9" />
+            <span>Connect Channels</span>
           </button>
         )}
 

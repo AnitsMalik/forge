@@ -602,7 +602,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
             title="Connect & Manage Social Channels"
           >
             <Share2 size={15} />
-            <span>Connect Socials</span>
+            <span>Connect Channels</span>
           </button>
 
           {/* Primary Action */}
@@ -1047,6 +1047,18 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
               <button
                 type="button"
                 className="dashboard-quick-action-btn"
+                onClick={() => onNavigate('connections', { action: 'connect' })}
+              >
+                <div style={{ color: '#0EA5E9' }}><Share2 size={16} /></div>
+                <div className="dashboard-quick-action-text">
+                  <span className="dashboard-quick-action-label">Connect Channels</span>
+                  <span className="dashboard-quick-action-desc">Link social accounts</span>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                className="dashboard-quick-action-btn"
                 onClick={() => onNavigate('studio')}
               >
                 <div style={{ color: '#6366F1' }}><PenTool size={16} /></div>
@@ -1077,18 +1089,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
                 <div className="dashboard-quick-action-text">
                   <span className="dashboard-quick-action-label">Create Campaign</span>
                   <span className="dashboard-quick-action-desc">Plan multi-post arc</span>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                className="dashboard-quick-action-btn"
-                onClick={() => onNavigate('connections', { action: 'connect' })}
-              >
-                <div style={{ color: '#0EA5E9' }}><Share2 size={16} /></div>
-                <div className="dashboard-quick-action-text">
-                  <span className="dashboard-quick-action-label">Connect Channels</span>
-                  <span className="dashboard-quick-action-desc">Link social accounts</span>
                 </div>
               </button>
 
