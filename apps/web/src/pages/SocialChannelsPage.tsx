@@ -1080,7 +1080,7 @@ export const SocialChannelsPage: React.FC = () => {
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
                   <ShieldCheck size={16} style={{ color: '#10b981' }} />
-                  <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                  <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--accent-primary)' }}>
                     Official OAuth 2.0 Integration
                   </span>
                 </div>

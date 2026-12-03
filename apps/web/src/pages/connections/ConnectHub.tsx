@@ -581,18 +581,18 @@ export const ConnectHub: React.FC<ConnectHubProps> = ({ onNavigate, initialConte
       (p === 'facebook'
         ? 'Facebook Page'
         : p === 'instagram'
-        ? 'Instagram Business Account'
-        : p === 'linkedin'
-        ? 'LinkedIn Organization Page'
-        : p === 'x_twitter'
-        ? 'X Creator Account'
-        : p === 'youtube' || p === 'youtube_shorts'
-        ? 'YouTube Channel'
-        : p === 'tiktok'
-        ? 'TikTok Creator Account'
-        : p === 'pinterest'
-        ? 'Pinterest Business Profile'
-        : `${c.provider} Account`);
+          ? 'Instagram Business Account'
+          : p === 'linkedin'
+            ? 'LinkedIn Organization Page'
+            : p === 'x_twitter'
+              ? 'X Creator Account'
+              : p === 'youtube' || p === 'youtube_shorts'
+                ? 'YouTube Channel'
+                : p === 'tiktok'
+                  ? 'TikTok Creator Account'
+                  : p === 'pinterest'
+                    ? 'Pinterest Business Profile'
+                    : `${c.provider} Account`);
 
     let tokenHealth = c.token_health;
     if (!tokenHealth) {
@@ -883,7 +883,7 @@ export const ConnectHub: React.FC<ConnectHubProps> = ({ onNavigate, initialConte
           setMetaStep('DISCOVERY');
           return;
         }
-      } catch {}
+      } catch { }
 
       setMetaStep('AUTH');
       return;
@@ -1393,11 +1393,11 @@ export const ConnectHub: React.FC<ConnectHubProps> = ({ onNavigate, initialConte
         prev.map((c) =>
           c.id === conn.id
             ? {
-                ...c,
-                status: newStatus,
-                lastCheckedAt: 'Just now',
-                actionRequiredMessage: errorMsg,
-              }
+              ...c,
+              status: newStatus,
+              lastCheckedAt: 'Just now',
+              actionRequiredMessage: errorMsg,
+            }
             : c
         )
       );
@@ -1412,10 +1412,10 @@ export const ConnectHub: React.FC<ConnectHubProps> = ({ onNavigate, initialConte
         prev.map((c) =>
           c.id === conn.id
             ? {
-                ...c,
-                status: 'NEEDS_ATTENTION',
-                actionRequiredMessage: err.message || 'Health check returned error',
-              }
+              ...c,
+              status: 'NEEDS_ATTENTION',
+              actionRequiredMessage: err.message || 'Health check returned error',
+            }
             : c
         )
       );
@@ -2426,7 +2426,7 @@ export const ConnectHub: React.FC<ConnectHubProps> = ({ onNavigate, initialConte
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '14px', borderRadius: 'var(--radius-lg)', background: 'linear-gradient(135deg, rgba(139, 92, 246, 0.12), rgba(59, 130, 246, 0.08))', border: '1px solid rgba(139, 92, 246, 0.3)' }}>
                       <label style={{ fontSize: '0.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--accent-primary)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <span>Connection Method</span>
-                        <span style={{ fontSize: '0.72rem', color: '#c4b5fd', fontWeight: 600 }}>Official API & OAuth</span>
+                        <span style={{ fontSize: '0.72rem', color: '#4317f3ff', fontWeight: 600 }}>Official API & OAuth</span>
                       </label>
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                         <button
@@ -2444,7 +2444,7 @@ export const ConnectHub: React.FC<ConnectHubProps> = ({ onNavigate, initialConte
                             transition: 'all var(--transition-fast)',
                           }}
                         >
-                          <div style={{ fontSize: '0.82rem', fontWeight: 700, color: authMode === 'OAUTH' ? '#c4b5fd' : 'inherit' }}>
+                          <div style={{ fontSize: '0.82rem', fontWeight: 700, color: authMode === 'OAUTH' ? '#5d37f5ff' : 'inherit' }}>
                             ⚡ Official OAuth 2.0
                           </div>
                           <div style={{ fontSize: '0.71rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
