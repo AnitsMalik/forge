@@ -137,7 +137,16 @@ export class MetaSelfService {
     await connectionService.verifyBrandOwnership(tenantId, brandId);
 
     const version = config.meta.graphApiVersion || 'v20.0';
-    const appId = config.meta.appId;
+    const appId = config.meta.appId?.trim();
+    if (!appId) {
+      throw new MetaIntegrationError({
+        code: 'META_AUTH_REQUIRED',
+        userMessage:
+          'Facebook OAuth is not configured on this server yet (META_APP_ID is missing). Please add META_APP_ID and META_APP_SECRET in your Hostinger Environment Variables, or switch to Direct API Token mode.',
+        httpStatus: 400,
+        isTransient: false,
+      });
+    }
     const redirectUri = params.redirectUri || config.meta.oauthRedirectUri;
 
     const state = metaOAuthService.generateState(tenantId, brandId, userId);

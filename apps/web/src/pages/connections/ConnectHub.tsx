@@ -843,63 +843,26 @@ export const ConnectHub: React.FC<ConnectHubProps> = ({ onNavigate, initialConte
     setModalSubmitting(true);
     setModalError(null);
 
-    if (selectedModalConnector.id === 'facebook' || selectedModalConnector.id === 'instagram') {
-      setIsAddModalOpen(false);
-      setMetaModalOpen(true);
-      setMetaValidationError(null);
-      setMetaIsSubmitting(false);
-
-      // Check if existing discovered pages exist for this tenant
-      try {
-        const discRes = await api.connections.getDiscoveredMetaPages().catch(() => null);
-        if (discRes?.data?.pages && discRes.data.pages.length > 0) {
-          setMetaDiscoveredPages(discRes.data.pages);
-          if (discRes.data.masterConnectionId) {
-            setMetaConnectionId(discRes.data.masterConnectionId);
-          }
-          const initialMap: Record<
-            string,
-            { selected: boolean; brandId: string; connectFacebook: boolean; connectInstagram: boolean }
-          > = {};
-          discRes.data.pages.forEach((p: any) => {
-            const pId = p.id || p.externalResourceId || p.page_id;
-            const isConnected = p.connections && p.connections.length > 0;
-            const connectedBrandId = isConnected ? p.connections[0].brandId : null;
-            const isCurrentBrand = connectedBrandId === activeBrand?.id;
-
-            // Never assign an Instagram account belonging to another brand
-            const igBelongsToOtherBrand =
-              p.instagramAccount?.isConnected && p.instagramAccount?.connectedBrandId !== activeBrand?.id;
-
-            initialMap[pId] = {
-              selected: isCurrentBrand,
-              brandId: connectedBrandId || (activeBrand?.id || (brands[0]?.id ?? '')),
-              connectFacebook: isCurrentBrand || false,
-              connectInstagram: Boolean(p.hasInstagram && !igBelongsToOtherBrand && isCurrentBrand),
-            };
-          });
-          setPageSelectionMap(initialMap);
-          setSelectedPageId(discRes.data.pages[0].id || discRes.data.pages[0].page_id);
-          setMetaStep('DISCOVERY');
-          return;
-        }
-      } catch { }
-
-      setMetaStep('AUTH');
-      return;
-    }
-
     try {
-      const redirectUri = `${window.location.origin}/connections`;
+      const targetBrandId = activeBrand?.id || brands[0]?.id;
+      const isMetaProvider =
+        selectedModalConnector.id === 'facebook' || selectedModalConnector.id === 'instagram';
+
       const res = await api.connections.getAuthorizationUrl({
         provider: selectedModalConnector.id,
-        redirectUri,
+        ...(isMetaProvider ? {} : { redirectUri: `${window.location.origin}/connections` }),
         scopes: selectedModalConnector.defaultScopes,
-        brandId: activeBrand?.id,
+        brandId: targetBrandId,
       });
 
-      if (res?.authorizationUrl) {
-        window.location.href = res.authorizationUrl;
+      const authUrl =
+        res?.authorizationUrl ||
+        (res as any)?.url ||
+        (res as any)?.data?.authorizationUrl ||
+        (res as any)?.data?.url;
+
+      if (authUrl) {
+        window.location.assign(authUrl);
       } else {
         throw new Error(`Failed to generate authorization URL for ${selectedModalConnector.name}.`);
       }
@@ -1157,12 +1120,17 @@ export const ConnectHub: React.FC<ConnectHubProps> = ({ onNavigate, initialConte
     try {
       const authResult = await api.connections.getAuthorizationUrl({
         provider: 'facebook',
-        brandId: activeBrand?.id,
+        brandId: activeBrand?.id || brands[0]?.id,
         reprompt,
       });
 
-      if (authResult?.authorizationUrl) {
-        window.location.href = authResult.authorizationUrl;
+      const authUrl =
+        authResult?.authorizationUrl ||
+        (authResult as any)?.url ||
+        (authResult as any)?.data?.authorizationUrl;
+
+      if (authUrl) {
+        window.location.assign(authUrl);
       } else {
         throw new Error('Authorization URL was not generated.');
       }

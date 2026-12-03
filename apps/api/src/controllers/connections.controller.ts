@@ -163,10 +163,14 @@ export class ConnectionsController {
 
       const state = OAuthStateService.generateState(tenantId, brandId || '', provider, req.user?.userId);
 
+      const forwardedProto = (req.headers['x-forwarded-proto'] as string)?.split(',')[0]?.trim();
+      const protocol = forwardedProto || (config.nodeEnv === 'production' ? 'https' : req.protocol);
+      const defaultCallbackUri = `${protocol}://${req.get('host')}/api/v1/connections/callback`;
+
       const result = await connector.getAuthorizationUrl({
         tenantId,
         brandId,
-        redirectUri: redirectUri || `${req.protocol}://${req.get('host')}/api/v1/connections/callback`,
+        redirectUri: redirectUri || defaultCallbackUri,
         scopes,
         state,
         extraParams: { userId: req.user?.userId, reprompt: req.body?.reprompt === true || req.query?.reprompt === 'true' },
@@ -181,7 +185,9 @@ export class ConnectionsController {
         },
       });
     } catch (err: any) {
-      res.status(500).json({ success: false, error: { code: 'AUTHORIZATION_FAILED', message: err.message } });
+      const status = err?.httpStatus || err?.statusCode || 500;
+      const message = err?.userMessage || err?.message || 'Failed to generate authorization URL.';
+      res.status(status).json({ success: false, error: { code: err?.code || 'AUTHORIZATION_FAILED', message } });
     }
   }
 
@@ -204,7 +210,9 @@ export class ConnectionsController {
         return;
       }
 
-      const redirectUri = `${req.protocol}://${req.get('host')}/api/v1/connections/callback`;
+      const forwardedProto = (req.headers['x-forwarded-proto'] as string)?.split(',')[0]?.trim();
+      const protocol = forwardedProto || (config.nodeEnv === 'production' ? 'https' : req.protocol);
+      const redirectUri = `${protocol}://${req.get('host')}/api/v1/connections/callback`;
 
       // 1. Decode & validate state with unified OAuthStateService
       const unifiedValidation = OAuthStateService.validateState(state);

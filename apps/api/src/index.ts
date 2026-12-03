@@ -57,6 +57,7 @@ import { PublishingWorkerScheduler } from './services/queues/publishingWorkerSch
 import { cookieParser, validateCsrf } from './middleware/cookieAuth.js';
 
 const app = express();
+app.set('trust proxy', 1);
 
 // Security headers and middleware
 app.use(
