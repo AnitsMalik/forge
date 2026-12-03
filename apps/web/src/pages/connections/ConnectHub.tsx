@@ -2518,10 +2518,7 @@ export const ConnectHub: React.FC<ConnectHubProps> = ({ onNavigate, initialConte
                             <span>Generating Authorization URL...</span>
                           </>
                         ) : (
-                          <>
-                            <Zap size={16} />
-                            <span>Authenticate with Official {selectedModalConnector.name} OAuth</span>
-                          </>
+                          <span>Authenticate with Official {selectedModalConnector.name} OAuth</span>
                         )}
                       </button>
                     </div>
