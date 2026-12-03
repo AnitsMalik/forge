@@ -3084,10 +3084,7 @@ export const ConnectHub: React.FC<ConnectHubProps> = ({ onNavigate, initialConte
                           <span>Connecting...</span>
                         </>
                       ) : (
-                        <>
-                          <Zap size={14} />
-                          <span>Continue to OAuth</span>
-                        </>
+                        <span>Continue to OAuth</span>
                       )}
                     </button>
                   ) : (
