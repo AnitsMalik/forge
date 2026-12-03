@@ -410,6 +410,8 @@ const getBaseUrl = (): string => {
 const BASE_URL = getBaseUrl();
 
 class ApiClient {
+  private refreshPromise: Promise<boolean> | null = null;
+
   private getToken(): string | null {
     return localStorage.getItem('sf_access_token');
   }
@@ -529,14 +531,24 @@ class ApiClient {
   }
 
   private async tryRefreshToken(): Promise<boolean> {
-    try {
-      const refreshToken = this.getRefreshToken();
-      if (refreshToken) {
+    if (this.refreshPromise) {
+      return this.refreshPromise;
+    }
+
+    this.refreshPromise = (async () => {
+      try {
+        const refreshToken = this.getRefreshToken();
+        const csrfToken = this.getCsrfToken();
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (csrfToken) {
+          headers['x-csrf-token'] = csrfToken;
+        }
+
         const res = await fetch(`${BASE_URL}/auth/refresh`, {
           method: 'POST',
           credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ refreshToken }),
+          headers,
+          body: JSON.stringify(refreshToken ? { refreshToken } : {}),
         });
         const data = await res.json();
         if (res.ok && data.success && data.data?.tokens?.accessToken) {
@@ -546,11 +558,19 @@ class ApiClient {
           }
           return true;
         }
+        // Refresh token itself is invalid/expired (e.g. after JWT_SECRET rotation) — clear stale session
+        if (res.status === 401) {
+          this.clearToken();
+        }
+      } catch {
+        // Refresh failed
+      } finally {
+        this.refreshPromise = null;
       }
-    } catch {
-      // Refresh failed
-    }
-    return false;
+      return false;
+    })();
+
+    return this.refreshPromise;
   }
 
   public async get<T>(endpoint: string): Promise<T> {
