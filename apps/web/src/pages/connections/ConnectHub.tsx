@@ -2614,6 +2614,9 @@ export const ConnectHub: React.FC<ConnectHubProps> = ({ onNavigate, initialConte
                               </label>
                               <input
                                 type="text"
+                                name="oauth_platform_app_id"
+                                autoComplete="off"
+                                spellCheck={false}
                                 value={adminOAuthClientId}
                                 onChange={(e) => setAdminOAuthClientId(e.target.value)}
                                 placeholder="e.g. 1785874552561096"
@@ -2635,6 +2638,8 @@ export const ConnectHub: React.FC<ConnectHubProps> = ({ onNavigate, initialConte
                               </label>
                               <input
                                 type="password"
+                                name="oauth_platform_app_secret"
+                                autoComplete="new-password"
                                 value={adminOAuthClientSecret}
                                 onChange={(e) => setAdminOAuthClientSecret(e.target.value)}
                                 placeholder={adminOAuthMaskedSecret ? 'Leave blank to keep saved secret' : 'Enter App Secret'}

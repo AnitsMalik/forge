@@ -205,6 +205,11 @@ class PlatformOAuthConfigService {
     if (!clientId) {
       throw new Error('App ID / Client ID is required.');
     }
+    if (normalized === 'meta' && !/^\d{8,24}$/.test(clientId)) {
+      throw new Error(
+        'Invalid Meta App ID. A Facebook/Meta App ID must be a numeric ID (e.g. 1785874552561096), not an email address.'
+      );
+    }
 
     await this.ensureTable();
     const existing = await db('platform_oauth_configs').where({ provider: normalized }).first();
