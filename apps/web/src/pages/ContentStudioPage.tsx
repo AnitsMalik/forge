@@ -4429,7 +4429,10 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
                 const isActive = acc ? (acc.isActive ?? acc.is_active ?? false) : false;
                 const isSandbox = acc ? acc.metadata?.isSandbox === true : true;
 
-                const displayName = acc ? (acc.accountName || acc.account_name || chan.name) : chan.name;
+                const accountDisplayName = acc ? (acc.accountName || acc.account_name || '') : '';
+                const showSubtitle =
+                  Boolean(accountDisplayName) &&
+                  accountDisplayName.toLowerCase() !== chan.name.toLowerCase();
                 const badgeText = !acc
                   ? 'SANDBOX'
                   : !isActive
@@ -4463,12 +4466,19 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
                         type="checkbox"
                         checked={isChecked}
                         onChange={() => toggleLiveChannel(chan.id)}
-                        style={{ width: '14px', height: '14px', accentColor: '#10b981', cursor: 'pointer' }}
+                        style={{ width: '14px', height: '14px', accentColor: '#10b981', cursor: 'pointer', flexShrink: 0 }}
                       />
-                      <span style={{ fontSize: '0.95rem' }}>{chan.icon}</span>
-                      <span style={{ fontWeight: 600, fontSize: '0.8rem', color: isChecked ? 'var(--text-primary)' : 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {displayName}
-                      </span>
+                      <span style={{ fontSize: '0.95rem', flexShrink: 0 }}>{chan.icon}</span>
+                      <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                        <span style={{ fontWeight: 700, fontSize: '0.8rem', color: isChecked ? 'var(--text-primary)' : 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {chan.name}
+                        </span>
+                        {showSubtitle && (
+                          <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {accountDisplayName}
+                          </span>
+                        )}
+                      </div>
                     </div>
 
                     <span

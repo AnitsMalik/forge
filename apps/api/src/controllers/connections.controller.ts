@@ -260,19 +260,42 @@ export class ConnectionsController {
           redirectUri,
         });
 
-        const primaryPage = result.pages[0];
-        const pageName = primaryPage?.name || 'Facebook Page';
-        const igName = primaryPage?.instagramAccount?.username;
-        const redirectParams = new URLSearchParams({
-          status: 'connected',
-          provider: 'facebook',
-          accountName: pageName,
+        // If user has 1 eligible Facebook Page, auto-connect it (+ linked IG) in 1 click!
+        if (result.pages.length === 1 && result.brandId) {
+          const singlePage = result.pages[0];
+          try {
+            await metaSelfService.selectResourcesAndValidate({
+              tenantId: result.tenantId,
+              brandId: result.brandId,
+              connectionId: result.connectionId,
+              pageId: singlePage.id,
+              instagramAccountId: singlePage.hasInstagram ? singlePage.instagramAccount?.id || null : null,
+            });
+            const redirectParams = new URLSearchParams({
+              status: 'connected',
+              provider: 'facebook',
+              accountName: singlePage.name || 'Facebook Page',
+              connectionId: result.connectionId,
+            });
+            if (singlePage.instagramAccount?.username) {
+              redirectParams.append('igName', singlePage.instagramAccount.username);
+            }
+            res.redirect(`${webBaseUrl}/connections?${redirectParams.toString()}`);
+            return;
+          } catch (autoSelErr: any) {
+            console.warn('[ConnectionsController] Single-page auto-select fallback to picker:', autoSelErr?.message);
+          }
+        }
+
+        // Multiple pages (or picker needed): open the Page Picker Modal in Connect Hub
+        const discoveryParams = new URLSearchParams({
+          meta_status: 'discovered',
           connectionId: result.connectionId,
         });
-        if (igName) {
-          redirectParams.append('igName', igName);
+        if (result.brandId) {
+          discoveryParams.append('brandId', result.brandId);
         }
-        res.redirect(`${webBaseUrl}/connections?${redirectParams.toString()}`);
+        res.redirect(`${webBaseUrl}/connections?${discoveryParams.toString()}`);
         return;
       }
 

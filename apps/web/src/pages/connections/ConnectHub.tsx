@@ -505,8 +505,8 @@ export const ConnectHub: React.FC<ConnectHubProps> = ({ onNavigate, initialConte
 
   const fetchDiscoveredMetaResources = async (connId?: string) => {
     try {
-      const discRes = await api.connections.getDiscoveredMetaPages(connId).catch(() => null);
-      let pages = discRes?.data?.pages || [];
+      const discRes: any = await api.connections.getDiscoveredMetaPages(connId).catch(() => null);
+      let pages = discRes?.pages || discRes?.data?.pages || [];
       if (pages.length === 0 && connId) {
         const res: any = await api.connections.getResources(connId, activeBrand?.id).catch(() => []);
         pages = Array.isArray(res) ? res : res?.pages || res?.data || res?.resources || [];
