@@ -1851,18 +1851,6 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
           {/* ----------------------------------------------------------------- */}
           {(showAllStages || currentStage === 1) && (
             <div className={`cs-stage-card ${currentStage === 1 ? 'is-active' : ''}`}>
-              <div className="cs-stage-header">
-                <div className="cs-stage-title-wrap">
-                  <span className="cs-stage-badge">Stage 01</span>
-                  <div>
-                    <h3 className="cs-stage-title">Idea &amp; Campaign Brief</h3>
-                    <p className="cs-stage-desc">
-                      Set the post title, seed concept, or select an instant inspiration prompt
-                    </p>
-                  </div>
-                </div>
-              </div>
-
               <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                 <div>
                   <label className="form-label" style={{ fontSize: '0.74rem', marginBottom: '6px', display: 'block', fontWeight: 700 }}>
