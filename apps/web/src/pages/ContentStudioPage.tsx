@@ -16,6 +16,7 @@ import {
   Trash2,
   RefreshCw,
   Maximize2,
+  Minimize2,
   Heart,
   MessageCircle,
   Share2,
@@ -193,6 +194,9 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
   const [isDraggingMedia, setIsDraggingMedia] = useState(false);
   const [showTitleInput, setShowTitleInput] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const [isTextareaExpanded, setIsTextareaExpanded] = useState(false);
+  const lastAiGeneratedRef = useRef<Record<string, string>>({});
+  const userTypedIdeaRef = useRef<string>('');
   // Multi-channel selection for live publishing
   const [selectedLiveChannels, setSelectedLiveChannels] = useState<string[]>([
     'facebook',
@@ -295,8 +299,19 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
   const [scheduledTime, setScheduledTime] = useState('10:00');
   const [isScheduling, setIsScheduling] = useState(false);
 
-  // Direct reference to post textarea for smooth scroll & focus from Live Feed Preview
+  // Direct reference to post textarea for smooth scroll, focus & auto-expand
   const postTextareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Auto-expand textarea height dynamically as content grows (typed or AI-generated)
+  useEffect(() => {
+    const el = postTextareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    const minH = isTextareaExpanded ? 280 : 120;
+    const maxH = isTextareaExpanded ? 560 : 420;
+    const nextH = Math.max(minH, Math.min(el.scrollHeight, maxH));
+    el.style.height = `${nextH}px`;
+  }, [variants[activePlatform], activePlatform, isTextareaExpanded]);
 
   // Action to jump from Live Feed Preview directly to editing text on the left
   const handleFocusEditCaption = () => {
@@ -490,6 +505,8 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
   const handleResetToBlankPost = () => {
     setTitle(`${activeBrand?.name || 'Brand'} — New Campaign Post`);
     setSeedPrompt('');
+    userTypedIdeaRef.current = '';
+    lastAiGeneratedRef.current = {};
     setEditingPostId(null);
     setEditingPostStatus(null);
     setVariants({
@@ -832,30 +849,45 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
     if (!activeBrand) return;
     setIsGenerating(true);
     try {
-      const res = await api.ai.generateContent(activeBrand.id, {
+      const currentText = variants[activePlatform]?.trim() || '';
+      const isPreviousAiOutput = currentText && lastAiGeneratedRef.current[activePlatform] === currentText;
+      const effectivePrompt =
+        (!isPreviousAiOutput && currentText) ||
+        seedPrompt?.trim() ||
+        `Featured announcement and value spotlight for ${activeBrand.name} with clear call-to-action.`;
+
+      const res: any = await api.ai.generateContent(activeBrand.id, {
         contentType: format,
-        prompt: seedPrompt || `Featured announcement and value spotlight for ${activeBrand.name} with clear call-to-action.`,
+        prompt: effectivePrompt,
         targetLanguage: selectedLanguage,
       });
 
-      if (res?.content) {
+      const payload = res?.data?.content ? res.data : res;
+      if (payload?.content) {
         const matchingFormat = AI_CONTENT_FORMATS.find((f) => f.id === format);
         const targetPlat = matchingFormat?.defaultPlat || activePlatform;
         setActivePlatform(targetPlat);
         setVariants((prev) => ({
           ...prev,
-          [targetPlat]: res.content,
+          [targetPlat]: payload.content,
         }));
+        lastAiGeneratedRef.current[targetPlat] = payload.content;
 
-        if (res.title) {
-          setTitle(res.title);
+        if (payload.title) {
+          setTitle(payload.title);
         }
-        if (res.brandCompliance) {
-          setBrandCompliance(res.brandCompliance);
+        if (payload.brandCompliance) {
+          setBrandCompliance(payload.brandCompliance);
         }
         setSelectedFormat(format);
+        setIsDirty(true);
         setSaveSuccess(`✨ Generated ${matchingFormat?.label || format}!`);
         setTimeout(() => setSaveSuccess(null), 3500);
+        setTimeout(() => {
+          postTextareaRef.current?.focus();
+        }, 60);
+      } else {
+        showToast('AI did not return generated text. Please try again.', 'error');
       }
     } catch (err: any) {
       console.error('Failed to generate content format:', err);
@@ -872,36 +904,66 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
     if (!activeBrand) return;
     setIsGenerating(true);
     try {
+      const effectiveStyle = overrideStyle || aiCopyStyle;
+      const toneDefaultPrompts: Record<string, string> = {
+        promotional_launch: `Exciting launch spotlight from ${activeBrand.name} showcasing our latest offering, key benefits, and a strong call-to-action.`,
+        thought_leadership: `Executive industry perspective from ${activeBrand.name} sharing strategic insights and proven standards of excellence.`,
+        educational_tips: `3 practical, high-value tips from ${activeBrand.name} that help our community get measurable results today.`,
+        viral_hook: `Scroll-stopping conversation starter from ${activeBrand.name} designed to spark comments, saves, and shares.`,
+      };
+
+      const currentText = variants[activePlatform]?.trim() || '';
+      const isPreviousAiOutput = currentText && lastAiGeneratedRef.current[activePlatform] === currentText;
       const effectivePrompt =
         (overridePrompt && overridePrompt.trim()) ||
-        variants[activePlatform]?.trim() ||
-        seedPrompt?.trim() ||
+        (!isPreviousAiOutput && currentText) ||
+        userTypedIdeaRef.current.trim() ||
+        toneDefaultPrompts[effectiveStyle] ||
         `Featured spotlight announcement for ${activeBrand.name} highlighting key benefits and call-to-action`;
-      const effectiveStyle = overrideStyle || aiCopyStyle;
 
-      const res = await api.ai.generateCopy(activeBrand.id, {
+      const res: any = await api.ai.generateCopy(activeBrand.id, {
         prompt: effectivePrompt,
         style: effectiveStyle,
       });
 
-      if (res.data?.variants) {
-        setVariants({
-          instagram: res.data.variants.instagram?.content || '',
-          facebook: (res.data.variants as any).facebook?.content || res.data.variants.instagram?.content || '',
-          x_twitter: res.data.variants.x_twitter?.content || '',
-          linkedin: res.data.variants.linkedin?.content || '',
-          tiktok: res.data.variants.tiktok?.content || '',
-          youtube: (res.data.variants as any).youtube?.content || '',
-          pinterest: (res.data.variants as any).pinterest?.content || '',
-        });
-        if (res.data.suggestedTitle) {
-          setTitle(res.data.suggestedTitle);
+      // api.request() unwraps response.data automatically; handle both shapes safely
+      const payload = res?.data?.variants ? res.data : res;
+
+      if (payload?.variants) {
+        const igContent = payload.variants.instagram?.content || '';
+        const fbContent = payload.variants.facebook?.content || igContent;
+        const xContent = payload.variants.x_twitter?.content || fbContent.slice(0, 275);
+        const liContent = payload.variants.linkedin?.content || fbContent;
+        const ttContent = payload.variants.tiktok?.content || igContent;
+        const ytContent = payload.variants.youtube?.content || fbContent;
+        const pinContent = payload.variants.pinterest?.content || igContent.slice(0, 490);
+
+        const nextVariants = {
+          instagram: igContent,
+          facebook: fbContent,
+          x_twitter: xContent,
+          linkedin: liContent,
+          tiktok: ttContent,
+          youtube: ytContent,
+          pinterest: pinContent,
+        };
+
+        setVariants(nextVariants);
+        lastAiGeneratedRef.current = nextVariants;
+
+        if (payload.suggestedTitle) {
+          setTitle(payload.suggestedTitle);
         }
         setSeedPrompt(effectivePrompt);
         setIsDirty(true);
-        setBrandCompliance(res.data.brandCompliance);
-        setSaveSuccess('✨ Multi-channel copy synthesized with Brand Kit voice compliance!');
+        setBrandCompliance(payload.brandCompliance);
+        setSaveSuccess('✨ Multi-channel copy generated across all social channels!');
         setTimeout(() => setSaveSuccess(null), 4000);
+        setTimeout(() => {
+          postTextareaRef.current?.focus();
+        }, 60);
+      } else {
+        showToast('AI did not return channel variants. Please try again.', 'error');
       }
     } catch (err: any) {
       console.error('Failed to generate copy:', err);
@@ -920,17 +982,19 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
     if (!activeBrand) return;
     setIsTransforming(true);
     try {
-      const res = await api.ai.transformCopy(activeBrand.id, {
+      const res: any = await api.ai.transformCopy(activeBrand.id, {
         content: variants[activePlatform],
         platform: activePlatform,
         operation,
         targetLanguage: targetLang || selectedLanguage,
       });
-      if (res?.transformedContent) {
+      const payload = res?.data?.transformedContent ? res.data : res;
+      if (payload?.transformedContent) {
         setVariants((prev) => ({
           ...prev,
-          [activePlatform]: res.transformedContent,
+          [activePlatform]: payload.transformedContent,
         }));
+        lastAiGeneratedRef.current[activePlatform] = payload.transformedContent;
         setIsDirty(true);
         const actionLabel = AI_ACTIONS.find((a) => a.id === operation)?.label || operation;
         setSaveSuccess(`Applied "${actionLabel}" transformation!`);
@@ -2176,9 +2240,8 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
                   ...prev,
                   [activePlatform]: nextVal,
                 }));
-                if (!seedPrompt.trim()) {
-                  setSeedPrompt(nextVal);
-                }
+                userTypedIdeaRef.current = nextVal;
+                setSeedPrompt(nextVal);
                 setIsDirty(true);
               }}
             />
@@ -2272,17 +2335,29 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
                 )}
               </div>
 
-              <span
-                className={`cp-char-counter ${
-                  currentCharCount > currentLimit
-                    ? 'over'
-                    : charPercentage >= 85
-                      ? 'warn'
-                      : ''
-                }`}
-              >
-                {currentCharCount}/{currentLimit}
-              </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <button
+                  type="button"
+                  className="cp-icon-action"
+                  onClick={() => setIsTextareaExpanded((v) => !v)}
+                  title={isTextareaExpanded ? 'Switch to compact editor height' : 'Expand editor height'}
+                >
+                  {isTextareaExpanded ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+                  <span>{isTextareaExpanded ? 'Compact' : 'Expand'}</span>
+                </button>
+
+                <span
+                  className={`cp-char-counter ${
+                    currentCharCount > currentLimit
+                      ? 'over'
+                      : charPercentage >= 85
+                        ? 'warn'
+                        : ''
+                  }`}
+                >
+                  {currentCharCount}/{currentLimit}
+                </span>
+              </div>
             </div>
           </div>
 
@@ -2524,22 +2599,24 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
                   }
                 }}
               >
-                <UploadCloud size={34} strokeWidth={1.7} className="cp-dropzone-icon" />
-                <div className="cp-dropzone-main-text">
-                  {isUploadingFile ? 'Uploading media...' : 'Drag & drop your image here'}
-                </div>
-                <div className="cp-dropzone-sub-text">
-                  or{' '}
-                  <button
-                    type="button"
-                    className="cp-dropzone-link"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      openMediaSelector();
-                    }}
-                  >
-                    choose from library
-                  </button>
+                <UploadCloud size={24} strokeWidth={1.8} className="cp-dropzone-icon" />
+                <div>
+                  <div className="cp-dropzone-main-text">
+                    {isUploadingFile ? 'Uploading media...' : 'Drag & drop your image here'}
+                  </div>
+                  <div className="cp-dropzone-sub-text">
+                    or{' '}
+                    <button
+                      type="button"
+                      className="cp-dropzone-link"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openMediaSelector();
+                      }}
+                    >
+                      choose from library
+                    </button>
+                  </div>
                 </div>
               </div>
 

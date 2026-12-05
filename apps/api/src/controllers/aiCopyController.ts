@@ -137,7 +137,7 @@ export class AiCopyController {
   public static async transformCopy(req: Request, res: Response): Promise<void> {
     try {
       const { brandId } = req.params;
-      const { content, platform, operation } = req.body as AiTransformRequest;
+      const { content, platform, operation, targetLanguage } = req.body as AiTransformRequest;
 
       if (!content || !operation) {
         res.status(400).json({
@@ -147,7 +147,7 @@ export class AiCopyController {
         return;
       }
 
-      const result = AiCopyService.transformCopy({ content, platform, operation });
+      const result = AiCopyService.transformCopy({ content, platform, operation, targetLanguage });
 
       // Record transformed AI tokens
       const tenantId = (req.user as any)?.tenantId;
