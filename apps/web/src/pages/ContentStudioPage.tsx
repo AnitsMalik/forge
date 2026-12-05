@@ -43,6 +43,16 @@ import {
   Zap,
   Star,
   Clock,
+  PlayCircle,
+  ArrowRight,
+  ChevronDown,
+  UploadCloud,
+  Lightbulb,
+  Flame,
+  ShoppingBag,
+  ThumbsUp,
+  BadgeCheck,
+  Palette,
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react';
@@ -174,7 +184,15 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
   const { activeBrand, brands, setActiveBrand } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [activePlatform, setActivePlatform] = useState<'instagram' | 'facebook' | 'x_twitter' | 'linkedin' | 'tiktok' | 'youtube' | 'pinterest'>('instagram');
+  const [activePlatform, setActivePlatform] = useState<'instagram' | 'facebook' | 'x_twitter' | 'linkedin' | 'tiktok' | 'youtube' | 'pinterest'>('facebook');
+  // Mockup-matched composer UI state
+  const [showAiAssistDrawer, setShowAiAssistDrawer] = useState(false);
+  const [showMoreQuickOptions, setShowMoreQuickOptions] = useState(false);
+  const [showQuickTourModal, setShowQuickTourModal] = useState(false);
+  const [quickTourStep, setQuickTourStep] = useState(0);
+  const [isDraggingMedia, setIsDraggingMedia] = useState(false);
+  const [showTitleInput, setShowTitleInput] = useState(false);
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   // Multi-channel selection for live publishing
   const [selectedLiveChannels, setSelectedLiveChannels] = useState<string[]>([
     'facebook',
@@ -205,20 +223,18 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
     setSelectedLiveChannels([]);
   };
 
-  const buildDefaultBrandCopy = (brandName?: string, brandSlug?: string) => {
+  const buildDefaultBrandCopy = (brandName?: string, _brandSlug?: string) => {
     const name = brandName || 'Brand';
-    const tag = (name || 'Brand').replace(/[^a-zA-Z0-9]/g, '') || 'Brand';
-    const slug = brandSlug || tag.toLowerCase();
     return {
-      title: `${name} — Featured Spotlight`,
+      title: `${name} — New Post`,
       variants: {
-        instagram: `ELEVATE YOUR STANDARD WITH ${name.toUpperCase()} ✨🚀\n\nDiscover how ${name} is redefining excellence, innovation, and measurable impact for our community.\n\n✨ Built for performance and reliability\n✨ Trusted by industry leaders & customers\n✨ Designed for lasting results\n\nTap the link in bio to explore what's new at ${name}!\n\n#${tag} #Innovation #Excellence #Growth #Spotlight`,
-        facebook: `ELEVATE YOUR STANDARD WITH ${name.toUpperCase()} ✨🚀\n\nDiscover how ${name} is redefining excellence, innovation, and measurable impact for our community.\n\n✨ Built for performance and reliability\n✨ Trusted by industry leaders & customers\n✨ Designed for lasting results\n\nExplore our latest updates and let us know your thoughts in the comments below!\n\n#${tag} #Innovation #Community #BrandSpotlight`,
-        x_twitter: `Big things happening at ${name}. ✨🚀\n\nWe're raising the bar on quality, innovation, and results for our community.\n\nSee what's new: https://${slug}.example.com\n\n#${tag} #Innovation`,
-        linkedin: `We are proud to share the latest milestone at ${name}.\n\nOur team has been focused on delivering high-impact solutions and exceptional value to our partners and clients.\n\nKey highlights:\n• Proven quality and measurable outcomes\n• Customer-first innovation across every touchpoint\n• Sustainable, scalable growth\n\nThank you to our team and community for driving this vision forward.\n\n#${tag} #Leadership #Innovation #BusinessGrowth`,
-        tiktok: `Behind the scenes at ${name} 🚀✨ Tap the link in bio to see how we make it happen! #${slug} #growth #innovation #fyp`,
-        youtube: `⚡️ ${name.toUpperCase()} — Official Launch & Feature Deep Dive\n\nWelcome back to the official ${name} channel! In today's video, we break down our latest breakthrough and show you how to maximize results.\n\n⏱️ TIMESTAMPS:\n0:00 - Intro\n1:00 - The New Breakthrough\n3:20 - Real User Results\n5:00 - How to Get Started\n\n🔗 Links & Resources: https://${slug}.example.com\n\n#${tag} #Innovation #DeepDive #Official`,
-        pinterest: `📌 The Complete Guide to ${name}: Transform your daily routine with proven quality and verified results.\n\n✨ Key Highlights:\n✔ Clinically verified & backed by data\n✔ Clean, ethical formulation\n✔ Built for daily consistency\n\n👉 Save this pin to your inspiration board & click through to explore! #${tag} #DailyInspo #CleanLiving #MustHave`,
+        instagram: '',
+        facebook: '',
+        x_twitter: '',
+        linkedin: '',
+        tiktok: '',
+        youtube: '',
+        pinterest: '',
       },
     };
   };
@@ -665,6 +681,7 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
     isPublishSuccessModalOpen ||
     isCanvaStudioOpen ||
     isReelStudioOpen ||
+    showQuickTourModal ||
     !!studioConfirmModal;
 
   useEffect(() => {
@@ -678,6 +695,7 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
           setIsMediaModalOpen(false);
           setIsLivePublishConfirmModalOpen(false);
           setIsPublishSuccessModalOpen(false);
+          setShowQuickTourModal(false);
           setStudioConfirmModal(null);
         }
       };
@@ -847,13 +865,23 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
     }
   };
 
-  const handleAiGenerate = async () => {
+  const handleAiGenerate = async (
+    overridePrompt?: string,
+    overrideStyle?: 'promotional_launch' | 'thought_leadership' | 'educational_tips' | 'viral_hook'
+  ) => {
     if (!activeBrand) return;
     setIsGenerating(true);
     try {
+      const effectivePrompt =
+        (overridePrompt && overridePrompt.trim()) ||
+        variants[activePlatform]?.trim() ||
+        seedPrompt?.trim() ||
+        `Featured spotlight announcement for ${activeBrand.name} highlighting key benefits and call-to-action`;
+      const effectiveStyle = overrideStyle || aiCopyStyle;
+
       const res = await api.ai.generateCopy(activeBrand.id, {
-        prompt: seedPrompt || `Featured spotlight announcement for ${activeBrand.name} highlighting key benefits and call-to-action`,
-        style: aiCopyStyle,
+        prompt: effectivePrompt,
+        style: effectiveStyle,
       });
 
       if (res.data?.variants) {
@@ -869,6 +897,7 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
         if (res.data.suggestedTitle) {
           setTitle(res.data.suggestedTitle);
         }
+        setSeedPrompt(effectivePrompt);
         setIsDirty(true);
         setBrandCompliance(res.data.brandCompliance);
         setSaveSuccess('✨ Multi-channel copy synthesized with Brand Kit voice compliance!');
@@ -914,12 +943,10 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
     }
   };
 
-  // Upload image or video from computer
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  // Shared uploader for file input and drag-and-drop
+  const uploadMediaFile = (file: File) => {
     if (!file || !activeBrand) return;
 
-    // File validation
     const isVideo = file.type.startsWith('video/');
     const isImage = file.type.startsWith('image/');
     if (!isVideo && !isImage) {
@@ -959,7 +986,7 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
         handleSelectDesignForPost(created);
         setIsDirty(true);
         loadDesignCreations();
-        setSaveSuccess(`Attached ${mediaType} "${file.name}" to ${activePlatform.toUpperCase()} post.`);
+        setSaveSuccess(`Attached ${mediaType} "${file.name}" to your post.`);
         setTimeout(() => setSaveSuccess(null), 3000);
       } catch (err: any) {
         showToast('Failed to upload media: ' + err.message, 'error');
@@ -968,6 +995,80 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
       }
     };
     reader.readAsDataURL(file);
+  };
+
+  // Upload image or video from computer
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) uploadMediaFile(file);
+    e.target.value = '';
+  };
+
+  // Drag & drop media upload handler
+  const handleDropMedia = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDraggingMedia(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) uploadMediaFile(file);
+  };
+
+  // Sync active platform caption text across all channels
+  const handleSyncCopyToAllChannels = () => {
+    const source = variants[activePlatform];
+    if (!source.trim()) {
+      showToast('Write a caption first before syncing across channels.', 'info');
+      return;
+    }
+    setVariants({
+      facebook: source,
+      instagram: source,
+      linkedin: source,
+      x_twitter: source.length > 280 ? `${source.slice(0, 277)}...` : source,
+      tiktok: source,
+      youtube: source,
+      pinterest: source.length > 500 ? `${source.slice(0, 497)}...` : source,
+    });
+    setIsDirty(true);
+    setSaveSuccess('Synced caption text across all social channels!');
+    setTimeout(() => setSaveSuccess(null), 3000);
+  };
+
+  // Append smart hashtags to active caption
+  const handleInsertSmartHashtags = () => {
+    const brandTag = (activeBrand?.name || 'Brand').replace(/[^a-zA-Z0-9]/g, '') || 'Brand';
+    const tagsByPlatform: Record<string, string> = {
+      facebook: `#${brandTag} #Community #Updates`,
+      instagram: `#${brandTag} #Trending #Growth #Inspiration #Creative`,
+      linkedin: `#${brandTag} #Leadership #Innovation #Business`,
+      x_twitter: `#${brandTag} #News`,
+      tiktok: `#${brandTag} #fyp #trending`,
+      youtube: `#${brandTag} #Shorts #Highlights`,
+      pinterest: `#${brandTag} #Inspo #Ideas`,
+    };
+    const snippet = tagsByPlatform[activePlatform] || `#${brandTag} #Growth`;
+    setVariants((prev) => ({
+      ...prev,
+      [activePlatform]: prev[activePlatform].trim()
+        ? `${prev[activePlatform].trim()}\n\n${snippet}`
+        : snippet,
+    }));
+    setIsDirty(true);
+  };
+
+  // Quick Option chip handler (matches mockup: Trending Topic, Product Launch, Tips & Tricks, More)
+  const handleQuickOptionClick = async (
+    optionLabel: string,
+    promptTemplate: string,
+    style: 'promotional_launch' | 'thought_leadership' | 'educational_tips' | 'viral_hook'
+  ) => {
+    setShowMoreQuickOptions(false);
+    setAiCopyStyle(style);
+    setSeedPrompt(promptTemplate);
+    if (!title || title.endsWith('New Post') || title.endsWith('New Campaign Post')) {
+      setTitle(`${activeBrand?.name || 'Brand'} — ${optionLabel}`);
+    }
+    await handleAiGenerate(promptTemplate, style);
   };
 
   // Attach online image URL
@@ -1016,7 +1117,7 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
     setAttachedMedia((prev) => {
       const prevActiveId = prev[activePlatform]?.id;
       const next = { ...prev, [activePlatform]: design };
-      (['instagram', 'facebook', 'x_twitter', 'linkedin', 'tiktok'] as const).forEach((p) => {
+      (['instagram', 'facebook', 'x_twitter', 'linkedin', 'tiktok', 'youtube', 'pinterest'] as const).forEach((p) => {
         if (!next[p] || (prevActiveId && next[p]?.id === prevActiveId)) {
           next[p] = design;
         }
@@ -1027,7 +1128,7 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
       api.media.update(activeBrand.id, design.id, { incrementUsage: true }).catch(() => {});
     }
     const designTitle = design.title || design.metadata?.title || design.fileName || 'Design';
-    setSaveSuccess(`✨ Selected "${designTitle}" (${activeBrand?.name}) for ${activePlatform.toUpperCase()} preview!`);
+    setSaveSuccess(`✨ Selected "${designTitle}" (${activeBrand?.name}) for your post!`);
     setTimeout(() => setSaveSuccess(null), 3500);
     setIsMediaModalOpen(false);
   };
@@ -1040,10 +1141,12 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
       x_twitter: design,
       linkedin: design,
       tiktok: design,
+      youtube: design,
+      pinterest: design,
     });
     setIsDirty(true);
     const designTitle = design.title || design.metadata?.title || design.fileName || 'Visual';
-    setSaveSuccess(`✨ Synced "${designTitle}" across all 5 social channels!`);
+    setSaveSuccess(`✨ Synced "${designTitle}" across all 7 social channels!`);
     setTimeout(() => setSaveSuccess(null), 3000);
   };
 
@@ -1562,142 +1665,172 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
   ).length;
   const hashtagCount = (variants[activePlatform].match(/#[a-zA-Z0-9_]+/g) || []).length;
 
+  const activeChannelConfig =
+    LIVE_CHANNELS_CONFIG.find((c) => c.id === activePlatform) || LIVE_CHANNELS_CONFIG[0];
+
+  const isPlatformConnectedLive = (platId: string) =>
+    socialAccounts.some(
+      (a) =>
+        (a.platform === platId || (platId === 'x_twitter' && a.platform === 'twitter')) &&
+        (a.isActive ?? a.is_active ?? false) &&
+        a.metadata?.isSandbox !== true
+    );
+
+  const proTipMessage = !currentAsset
+    ? 'Use a high-quality image for better engagement.'
+    : currentCharCount === 0
+      ? 'Click AI Assist or choose a Quick Option above to draft engaging copy in seconds.'
+      : hashtagCount === 0
+        ? 'Add 2–4 relevant hashtags to boost organic discovery.'
+        : `Looking great! Ready to schedule or publish to ${selectedLiveChannels.length} selected channel${selectedLiveChannels.length === 1 ? '' : 's'}.`;
+
+  const renderHighlightedCaption = (text: string) => {
+    const parts = text.split(/(#[a-zA-Z0-9_]+)/g);
+    return parts.map((part, idx) =>
+      part.startsWith('#') ? (
+        <span key={idx} style={{ color: '#6d28d9', fontWeight: 600 }}>
+          {part}
+        </span>
+      ) : (
+        <React.Fragment key={idx}>{part}</React.Fragment>
+      )
+    );
+  };
+
+  const quickTourSteps = [
+    {
+      badge: 'Step 1 of 3',
+      title: 'Write or Let AI Assist Draft It',
+      desc: 'Type your rough idea in the box or tap a Quick Option like Trending Topic, Product Launch, or Tips & Tricks. Click AI Assist anytime to tailor tone, shorten, expand, or generate copy for all social channels at once.',
+    },
+    {
+      badge: 'Step 2 of 3',
+      title: 'Attach Visuals & Verify Live Preview',
+      desc: 'Drag and drop an image or video directly onto the upload box, choose from your Brand Media Library, or spin up branded visuals in AI Poster, Design Studio, or Video & Reels. Watch the Live Preview update in real time.',
+    },
+    {
+      badge: 'Step 3 of 3',
+      title: 'Schedule Ahead or Publish Live',
+      desc: 'Choose your target social channels, pick a date and time in the bottom bar to schedule automatically, save as a draft, or hit Publish Post to go live across every selected platform.',
+    },
+  ];
+
+  const quickEmojis = ['🚀', '✨', '🔥', '💡', '🎉', '🙌', '📈', '❤️', '👏', '👇', '✅', '🎯'];
+
   return (
-    <div className="cs-studio-container animate-fade-in">
+    <div className="cp-page animate-fade-in">
+      {/* Hidden File Input for Drag & Drop / Click Upload */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*,video/*"
+        style={{ display: 'none' }}
+        onChange={handleFileUpload}
+      />
+
       {/* ===================================================================== */}
-      {/* 1. HEADER & WORKSPACE STATUS BAR                                      */}
+      {/* 1. HERO HEADER (MOCKUP MATCH)                                         */}
       {/* ===================================================================== */}
-      <div className="cs-header-bar">
-        <div className="cs-header-left">
-          <div className="cs-brand-avatar-badge">
-            {(activeBrand?.name || 'B').slice(0, 2).toUpperCase()}
+      <div className="cp-hero">
+        <div className="cp-hero-left">
+          <div className="cp-hero-icon" aria-hidden="true">
+            <Edit3 size={24} strokeWidth={2.2} />
           </div>
 
-          <div className="cs-header-title">
-            <h1>
-              <span>Content Studio</span>
-              <span
-                style={{
-                  fontSize: '0.72rem',
-                  fontWeight: 750,
-                  padding: '3px 10px',
-                  borderRadius: '999px',
-                  background: 'rgba(139, 92, 246, 0.12)',
-                  color: 'var(--accent-primary)',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                }}
-              >
-                {activeBrand?.name || 'Active Brand'}
-              </span>
-            </h1>
-
-            <div className="cs-header-subtitle">
-              {brands && brands.length > 1 && (
+          <div className="cp-hero-copy">
+            <div className="cp-hero-title-row">
+              <h1 className="cp-hero-title">Create Your Post</h1>
+              {brands && brands.length > 1 ? (
                 <select
-                  className="form-select"
+                  className="cp-hero-brand-pill"
                   value={activeBrand?.id || ''}
                   onChange={(e) => {
                     const found = brands.find((b) => b.id === e.target.value);
                     if (found) setActiveBrand(found);
                   }}
-                  style={{
-                    padding: '2px 8px',
-                    fontSize: '0.74rem',
-                    height: '24px',
-                    width: 'auto',
-                    borderRadius: '6px',
-                    fontWeight: 600,
-                  }}
+                  style={{ cursor: 'pointer', outline: 'none' }}
                   title="Switch active brand"
                 >
                   {brands.map((b) => (
                     <option key={b.id} value={b.id}>
-                      Brand: {b.name}
+                      {b.name}
                     </option>
                   ))}
                 </select>
-              )}
-
-              {isDirty ? (
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: '#f59e0b', fontWeight: 600, fontSize: '0.74rem' }}>
-                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#f59e0b' }} />
-                  Unsaved Draft
-                </span>
               ) : (
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: '#10b981', fontWeight: 600, fontSize: '0.74rem' }}>
-                  <Check size={12} />
-                  Changes Saved
+                <span className="cp-hero-brand-pill">{activeBrand?.name || 'Hoasp International'}</span>
+              )}
+            </div>
+
+            <div className="cp-hero-subtitle">
+              <span>Turn your ideas into engaging content in seconds</span>
+              <span
+                className="cp-status-dot-pill"
+                style={{ color: isDirty ? '#d97706' : '#059669' }}
+              >
+                <span
+                  style={{
+                    width: '6px',
+                    height: '6px',
+                    borderRadius: '50%',
+                    background: isDirty ? '#f59e0b' : '#10b981',
+                  }}
+                />
+                {isDirty ? 'Unsaved Draft' : 'Saved'}
+              </span>
+              {connectedLiveCount > 0 && (
+                <span className="cp-status-dot-pill" style={{ color: '#059669' }}>
+                  {connectedLiveCount} Live Channel{connectedLiveCount > 1 ? 's' : ''}
                 </span>
               )}
-
-              <span>•</span>
-              <span style={{ color: connectedLiveCount > 0 ? '#10b981' : 'var(--text-muted)', fontWeight: 600, fontSize: '0.74rem' }}>
-                {connectedLiveCount > 0
-                  ? `${connectedLiveCount} Live Social Account${connectedLiveCount > 1 ? 's' : ''} Connected`
-                  : 'Sandbox / Draft Mode Ready'}
-              </span>
             </div>
           </div>
         </div>
 
-        <div className="cs-header-actions">
+        <div className="cp-hero-right">
           {editingPostId && (
             <button
               type="button"
-              className="cs-tool-btn"
+              className="cp-subtle-btn"
               onClick={handleDuplicateSavedPostCurrent}
               title="Duplicate current post as a new draft"
             >
-              <Copy size={14} color="var(--accent-primary)" />
+              <Copy size={14} />
               <span>Duplicate</span>
             </button>
           )}
 
           <button
             type="button"
-            className="cs-tool-btn"
+            className="cp-subtle-btn"
             onClick={handleResetToBlankPost}
-            title="Reset composer to craft a fresh post"
+            title="Start a fresh blank post"
           >
-            <Plus size={14} color="var(--accent-primary)" />
-            <span>New Post</span>
+            <Plus size={14} />
+            <span>New</span>
           </button>
 
           <button
             type="button"
-            className="cs-tool-btn"
+            className="cp-subtle-btn"
             onClick={handleOpenSavedPosts}
+            title="View drafts, scheduled, and published posts"
           >
-            <FolderOpen size={14} color="var(--accent-primary)" />
-            <span>Saved Posts</span>
-            {savedPosts.length > 0 && (
-              <span
-                style={{
-                  fontSize: '0.68rem',
-                  padding: '1px 6px',
-                  borderRadius: '999px',
-                  background: 'rgba(139, 92, 246, 0.16)',
-                  color: 'var(--accent-primary)',
-                  fontWeight: 800,
-                }}
-              >
-                {savedPosts.length}
-              </span>
-            )}
+            <FolderOpen size={14} />
+            <span>Saved</span>
+            {savedPosts.length > 0 && <span className="cp-count-badge">{savedPosts.length}</span>}
           </button>
 
           <button
             type="button"
-            className="cs-tool-btn"
+            className="cp-tour-btn"
             onClick={() => {
-              setPreviewPlatform(activePlatform);
-              setIsPreviewModalOpen(true);
+              setQuickTourStep(0);
+              setShowQuickTourModal(true);
             }}
           >
-            <Eye size={14} color="var(--accent-primary)" />
-            <span>Preview Feed</span>
+            <PlayCircle size={18} color="#7c3aed" />
+            <span>Watch Quick Tour</span>
           </button>
         </div>
       </div>
@@ -1707,33 +1840,33 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
         <div
           style={{
             padding: '10px 14px',
-            borderRadius: 'var(--radius-md)',
+            borderRadius: '14px',
             marginBottom: '16px',
             background:
               toastNotification.type === 'error'
-                ? 'rgba(239, 68, 68, 0.14)'
+                ? 'rgba(239, 68, 68, 0.12)'
                 : toastNotification.type === 'success'
-                ? 'rgba(16, 185, 129, 0.14)'
-                : 'rgba(59, 130, 246, 0.14)',
+                  ? 'rgba(16, 185, 129, 0.12)'
+                  : 'rgba(124, 58, 237, 0.12)',
             color:
               toastNotification.type === 'error'
                 ? 'var(--accent-rose)'
                 : toastNotification.type === 'success'
-                ? 'var(--accent-emerald)'
-                : 'var(--accent-tertiary)',
+                  ? 'var(--accent-emerald)'
+                  : 'var(--accent-primary)',
             border: `1px solid ${
               toastNotification.type === 'error'
-                ? 'rgba(239, 68, 68, 0.35)'
+                ? 'rgba(239, 68, 68, 0.3)'
                 : toastNotification.type === 'success'
-                ? 'rgba(16, 185, 129, 0.35)'
-                : 'rgba(59, 130, 246, 0.35)'
+                  ? 'rgba(16, 185, 129, 0.3)'
+                  : 'rgba(124, 58, 237, 0.3)'
             }`,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: '10px',
             fontSize: '0.84rem',
-            fontWeight: 600,
+            fontWeight: 650,
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -1761,17 +1894,17 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
         <div
           style={{
             padding: '10px 14px',
-            borderRadius: 'var(--radius-md)',
+            borderRadius: '14px',
             marginBottom: '16px',
-            background: 'rgba(16, 185, 129, 0.14)',
+            background: 'rgba(16, 185, 129, 0.12)',
             color: 'var(--accent-emerald)',
-            border: '1px solid rgba(16, 185, 129, 0.32)',
+            border: '1px solid rgba(16, 185, 129, 0.3)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: '8px',
             fontSize: '0.84rem',
-            fontWeight: 600,
+            fontWeight: 650,
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -1790,1502 +1923,1066 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
       )}
 
       {/* ===================================================================== */}
-      {/* 2. MAIN WORKSPACE: SINGLE-PAGE 2-COLUMN GRID (EDITOR / LIVE PREVIEW)  */}
+      {/* 2. MAIN 2-COLUMN WORKSPACE (COMPOSER LEFT / LIVE PREVIEW RIGHT)       */}
       {/* ===================================================================== */}
-      <div className="cs-workspace-grid">
-        {/* LEFT COLUMN: UNIFIED SINGLE-PAGE COMPOSER */}
-        <div className="cs-editor-column">
-          {/* ----------------------------------------------------------------- */}
-          {/* SECTION 1: POST BRIEF & AI WRITER                                 */}
-          {/* ----------------------------------------------------------------- */}
-          <div id="cs-section-brief" className="cs-stage-card is-active">
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '12px' }}>
-              <span style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
-                1. Post Brief &amp; AI Writer
-              </span>
-              {brandCompliance && (
-                <span
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    padding: '3px 8px',
-                    borderRadius: '999px',
-                    background: 'rgba(16, 185, 129, 0.12)',
-                    border: '1px solid rgba(16, 185, 129, 0.3)',
-                    color: 'var(--accent-emerald)',
-                    fontSize: '0.72rem',
-                    fontWeight: 700,
-                  }}
-                >
-                  <CheckCircle2 size={12} />
-                  <span>Brand Voice Verified</span>
-                </span>
-              )}
+      <div className="cp-grid">
+        {/* LEFT CARD: UNIFIED POST COMPOSER */}
+        <div className="cp-card">
+          {/* Card Header + AI Assist Pill */}
+          <div className="cp-card-head">
+            <div>
+              <h2 className="cp-card-title">What do you want to share?</h2>
+              <p className="cp-card-sub">Tell us your idea or choose a quick option</p>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              <div>
-                <label className="form-label" style={{ fontSize: '0.74rem', marginBottom: '6px', display: 'block', fontWeight: 700 }}>
-                  Post / Campaign Title
-                </label>
-                <input
-                  type="text"
-                  className="form-input"
-                  value={title}
-                  onChange={(e) => {
-                    setTitle(e.target.value);
-                    setIsDirty(true);
-                  }}
-                  placeholder={`E.g., ${activeBrand?.name || 'Brand'} — Product Launch & Spotlight`}
-                  style={{ padding: '9px 12px', fontSize: '0.88rem', fontWeight: 600 }}
-                />
-              </div>
+            <button
+              type="button"
+              className={`cp-ai-assist-btn ${showAiAssistDrawer ? 'active' : ''}`}
+              onClick={() => setShowAiAssistDrawer((prev) => !prev)}
+              disabled={isGenerating}
+            >
+              <Sparkles size={16} />
+              <span>{isGenerating ? 'Writing...' : 'AI Assist'}</span>
+            </button>
+          </div>
 
-              <div>
-                <label className="form-label" style={{ fontSize: '0.74rem', marginBottom: '6px', display: 'block', fontWeight: 700 }}>
-                  Seed Topic or Idea Hook
-                </label>
-                <textarea
-                  className="form-input"
-                  rows={4}
-                  value={seedPrompt}
-                  onChange={(e) => setSeedPrompt(e.target.value)}
-                  placeholder={`Describe your topic, offer, or hook for ${activeBrand?.name || 'your brand'}...`}
-                  style={{
-                    padding: '10px 12px',
-                    fontSize: '0.85rem',
-                    lineHeight: 1.5,
-                    width: '100%',
-                    resize: 'vertical',
-                    minHeight: '96px',
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-                      e.preventDefault();
-                      handleGenerateFormat(selectedFormat);
-                    }
-                  }}
-                />
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '10px' }}>
-                <div>
-                  <label className="form-label" style={{ fontSize: '0.74rem', marginBottom: '5px', display: 'block', fontWeight: 700 }}>
-                    Copywriting Tone
-                  </label>
-                  <select
-                    className="form-select"
-                    value={aiCopyStyle}
-                    onChange={(e) => setAiCopyStyle(e.target.value as any)}
-                    style={{ padding: '7px 10px', fontSize: '0.8rem', height: '36px', width: '100%', fontWeight: 600 }}
-                    title="Select copywriting tone"
-                  >
-                    <option value="promotional_launch">🛍️ Promotional Launch</option>
-                    <option value="thought_leadership">💡 Thought Leadership</option>
-                    <option value="educational_tips">📚 Educational Tips</option>
-                    <option value="viral_hook">🔥 Viral Hook</option>
-                  </select>
+          {/* Expandable Inline AI Assist Panel */}
+          {showAiAssistDrawer && (
+            <div className="cp-ai-drawer">
+              <div className="cp-ai-drawer-row">
+                <div className="cp-ai-pill-group">
+                  <span style={{ fontSize: '0.74rem', fontWeight: 750, color: 'var(--text-secondary)', marginRight: '2px' }}>
+                    Tone:
+                  </span>
+                  {(
+                    [
+                      { id: 'promotional_launch', label: 'Launch' },
+                      { id: 'thought_leadership', label: 'Authority' },
+                      { id: 'educational_tips', label: 'Tips' },
+                      { id: 'viral_hook', label: 'Viral Hook' },
+                    ] as const
+                  ).map((tone) => (
+                    <button
+                      key={tone.id}
+                      type="button"
+                      className={`cp-mini-pill ${aiCopyStyle === tone.id ? 'active' : ''}`}
+                      onClick={() => setAiCopyStyle(tone.id)}
+                    >
+                      {tone.label}
+                    </button>
+                  ))}
                 </div>
 
-                <div>
-                  <label className="form-label" style={{ fontSize: '0.74rem', marginBottom: '5px', display: 'block', fontWeight: 700 }}>
-                    Content Format
-                  </label>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                   <select
-                    className="form-select"
+                    className="cp-mini-pill"
                     value={selectedFormat}
-                    onChange={(e) => {
-                      const fmtId = e.target.value as AiContentType;
-                      setSelectedFormat(fmtId);
-                      const found = AI_CONTENT_FORMATS.find((f) => f.id === fmtId);
-                      if (found) setActivePlatform(found.defaultPlat);
-                    }}
-                    style={{ padding: '7px 10px', fontSize: '0.8rem', height: '36px', width: '100%', fontWeight: 600 }}
-                    title="Select content format"
+                    onChange={(e) => setSelectedFormat(e.target.value as AiContentType)}
+                    style={{ paddingRight: '10px' }}
+                    title="Choose AI content format"
                   >
-                    {AI_CONTENT_FORMATS.map((fmt) => (
-                      <option key={fmt.id} value={fmt.id}>
-                        {fmt.icon} {fmt.label}
+                    {AI_CONTENT_FORMATS.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.icon} {f.label}
                       </option>
                     ))}
                   </select>
-                </div>
-              </div>
 
-              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  onClick={() => handleGenerateFormat(selectedFormat)}
-                  disabled={isGenerating}
-                  style={{ flex: 1, minWidth: '160px', height: '36px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontWeight: 700 }}
-                >
-                  <Sparkles size={14} />
-                  <span>{isGenerating ? 'Synthesizing...' : `Generate for ${activePlatform.toUpperCase()}`}</span>
-                </button>
-
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={handleAiGenerate}
-                  disabled={isGenerating}
-                  style={{ flex: 1, minWidth: '160px', height: '36px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontWeight: 600 }}
-                  title="Generate tailored copy for all 5 platforms simultaneously"
-                >
-                  <Layers size={14} color="var(--accent-primary)" />
-                  <span>Generate All 5 Channels</span>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* ----------------------------------------------------------------- */}
-          {/* SECTION 2: CHANNELS & COPY                                        */}
-          {/* ----------------------------------------------------------------- */}
-          <div id="cs-section-copy" className="cs-stage-card">
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-              <span style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
-                2. Channels &amp; Caption Copy
-              </span>
-            </div>
-            {/* Platform Switcher Tabs Bar */}
-              <div className="cs-channel-tabs-bar">
-                {(['facebook', 'instagram', 'x_twitter', 'linkedin', 'tiktok', 'youtube', 'pinterest'] as const).map((plat) => {
-                  const isActive = activePlatform === plat;
-                  const matchedAcc = socialAccounts.find(
-                    (a) => a.platform?.toLowerCase() === plat.toLowerCase()
-                  );
-                  const isLive = Boolean(
-                    matchedAcc && (matchedAcc.isActive ?? matchedAcc.is_active ?? false) && matchedAcc.metadata?.isSandbox !== true
-                  );
-                  const charLen = variants[plat]?.length || 0;
-                  const limit = platformLimits[plat];
-                  const isOver = charLen > limit;
-                  const icon = {
-                    facebook: '📘',
-                    instagram: '📸',
-                    x_twitter: '🐦',
-                    linkedin: '💼',
-                    tiktok: '🎵',
-                    youtube: '▶️',
-                    pinterest: '📌',
-                  }[plat];
-                  const label = {
-                    facebook: 'Facebook',
-                    instagram: 'Instagram',
-                    x_twitter: 'X / Twitter',
-                    linkedin: 'LinkedIn',
-                    tiktok: 'TikTok',
-                    youtube: 'YouTube',
-                    pinterest: 'Pinterest',
-                  }[plat];
-
-                  return (
-                    <button
-                      key={plat}
-                      type="button"
-                      className={`cs-channel-tab channel-${plat} ${isActive ? 'active' : ''}`}
-                      onClick={() => setActivePlatform(plat)}
-                    >
-                      <span>{icon}</span>
-                      <span>{label}</span>
-                      <span
-                        style={{
-                          width: '6px',
-                          height: '6px',
-                          borderRadius: '50%',
-                          background: isLive ? '#10b981' : 'rgba(148, 163, 184, 0.4)',
-                        }}
-                        title={isLive ? 'Live Account Connected' : 'Draft / Sandbox'}
-                      />
-                      <span
-                        className="cs-char-counter-pill"
-                        style={{
-                          background: isOver ? 'rgba(239, 68, 68, 0.15)' : 'rgba(0, 0, 0, 0.05)',
-                          color: isOver ? 'var(--accent-rose)' : 'var(--text-muted)',
-                        }}
-                      >
-                        {charLen}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Attached Media Notification Banner in Stage 3 */}
-              {currentAsset && (
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '8px 12px',
-                    marginBottom: '12px',
-                    borderRadius: '8px',
-                    background: 'rgba(139, 92, 246, 0.08)',
-                    border: '1px solid rgba(139, 92, 246, 0.22)',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    {currentAsset.thumbnailUrl || currentAsset.publicUrl ? (
-                      <img
-                        src={currentAsset.thumbnailUrl || currentAsset.publicUrl}
-                        alt="Attached media"
-                        style={{ width: '34px', height: '34px', borderRadius: '6px', objectFit: 'cover' }}
-                      />
-                    ) : (
-                      <div
-                        style={{
-                          width: '34px',
-                          height: '34px',
-                          borderRadius: '6px',
-                          background: 'var(--accent-primary)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          color: '#fff',
-                        }}
-                      >
-                        <ImageIcon size={16} />
-                      </div>
-                    )}
-                    <div>
-                      <div style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                        Attached Media: {currentAsset.metadata?.title || currentAsset.title || currentAsset.fileName || 'Media Asset'}
-                      </div>
-                      <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
-                        Add or edit your text below, then Save Draft or Publish.
-                      </div>
-                    </div>
-                  </div>
                   <button
                     type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => document.getElementById('cs-section-visuals')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-                    style={{ fontSize: '0.72rem', padding: '3px 8px' }}
-                    title="Jump to Visuals & Media"
+                    className="cp-mini-pill"
+                    onClick={() => handleGenerateFormat(selectedFormat)}
+                    disabled={isGenerating}
+                    style={{ fontWeight: 700, color: 'var(--accent-primary)', borderColor: 'rgba(124, 58, 237, 0.35)' }}
                   >
-                    Change Media
+                    <Wand2 size={12} />
+                    <span>Draft Format</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => handleAiGenerate()}
+                    disabled={isGenerating}
+                    style={{
+                      padding: '6px 13px',
+                      borderRadius: '999px',
+                      fontSize: '0.76rem',
+                      fontWeight: 750,
+                      background: 'linear-gradient(135deg, #7c3aed 0%, #9333ea 100%)',
+                      border: 'none',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                    }}
+                  >
+                    <Sparkles size={13} />
+                    <span>{isGenerating ? 'Generating...' : 'Generate All Channels'}</span>
                   </button>
                 </div>
-              )}
+              </div>
 
-              {/* Textarea Editor Box */}
-              <div className="cs-textarea-wrap">
-                <textarea
-                  ref={postTextareaRef}
-                  className="cs-post-textarea"
-                  value={variants[activePlatform]}
-                  onChange={(e) => {
-                    setVariants({
-                      ...variants,
-                      [activePlatform]: e.target.value,
-                    });
-                    setIsDirty(true);
-                  }}
-                  placeholder={`Write or customize your ${activePlatform} post caption...`}
-                />
+              {/* Quick AI Transform Chips when text exists */}
+              {variants[activePlatform].trim().length > 0 && (
+                <div className="cp-ai-drawer-row" style={{ paddingTop: '8px', borderTop: '1px solid rgba(139, 92, 246, 0.16)' }}>
+                  <div className="cp-ai-pill-group">
+                    <span style={{ fontSize: '0.73rem', fontWeight: 750, color: 'var(--text-secondary)' }}>
+                      Refine:
+                    </span>
+                    {AI_ACTIONS.filter((a) =>
+                      ['rewrite', 'shorten', 'expand', 'professional', 'friendly', 'persuasive'].includes(a.id)
+                    ).map((action) => (
+                      <button
+                        key={action.id}
+                        type="button"
+                        className="cp-mini-pill"
+                        disabled={isTransforming}
+                        onClick={() => handleTransformCopy(action.id)}
+                        title={action.title}
+                      >
+                        <span>{action.icon}</span>
+                        <span>{action.label}</span>
+                      </button>
+                    ))}
+                    <select
+                      className="cp-mini-pill"
+                      value={selectedLanguage}
+                      onChange={(e) => setSelectedLanguage(e.target.value)}
+                      title="Target language for translation"
+                    >
+                      {TARGET_LANGUAGES.map((lang) => (
+                        <option key={lang} value={lang}>
+                          {lang}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      className="cp-mini-pill"
+                      disabled={isTransforming}
+                      onClick={() => handleTransformCopy('translate', selectedLanguage)}
+                    >
+                      <Languages size={12} />
+                      <span>Translate</span>
+                    </button>
+                  </div>
 
-                {/* Progress bar */}
-                <div style={{ width: '100%', height: '3px', background: 'var(--border-subtle)' }}>
-                  <div
-                    style={{
-                      width: `${charPercentage}%`,
-                      height: '100%',
-                      background: currentCharCount > currentLimit ? 'var(--accent-rose)' : 'var(--gradient-brand)',
-                      transition: 'width 0.2s ease',
-                    }}
-                  />
-                </div>
-
-                {/* Textarea Bottom Toolbar */}
-                <div className="cs-textarea-toolbar">
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  {brandCompliance?.score && (
                     <span
                       style={{
                         fontSize: '0.72rem',
-                        fontWeight: 700,
-                        padding: '2px 8px',
+                        fontWeight: 750,
+                        color: '#059669',
+                        background: 'rgba(16, 185, 129, 0.12)',
+                        padding: '3px 9px',
                         borderRadius: '999px',
-                        background: 'rgba(139, 92, 246, 0.12)',
-                        color: 'var(--accent-primary)',
                       }}
                     >
-                      {hashtagCount} Hashtag{hashtagCount === 1 ? '' : 's'}
+                      ✓ Brand Voice {brandCompliance.score}%
                     </span>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
-                    <button
-                      type="button"
-                      className="cs-ai-action-chip"
-                      onClick={() => {
-                        const slugTag = (activeBrand?.name || 'Brand').replace(/[^a-zA-Z0-9]/g, '') || 'Brand';
-                        const tags = `\n\n#${slugTag} #Innovation #BrandSpotlight`;
-                        setVariants({ ...variants, [activePlatform]: variants[activePlatform] + tags });
-                        setIsDirty(true);
-                      }}
-                      title="Append brand hashtags"
-                    >
-                      <Hash size={12} color="var(--accent-primary)" />
-                      <span>+ Brand Tags</span>
-                    </button>
+          {/* Compact Target Channel Selector Strip (Useful Addition) */}
+          <div className="cp-channels-strip">
+            {LIVE_CHANNELS_CONFIG.map((chan) => {
+              const isSelected = selectedLiveChannels.includes(chan.id);
+              const isEditing = activePlatform === chan.id;
+              const isLive = isPlatformConnectedLive(chan.id);
+              return (
+                <div
+                  key={chan.id}
+                  className={`cp-channel-chip ${isEditing ? 'active-edit' : ''}`}
+                  onClick={() => setActivePlatform(chan.id as any)}
+                  title={`Click to edit & preview ${chan.name}`}
+                >
+                  <button
+                    type="button"
+                    className={`cp-channel-check ${isSelected ? 'selected' : ''}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleLiveChannel(chan.id);
+                    }}
+                    title={isSelected ? `Remove ${chan.shortName} from publishing` : `Include ${chan.shortName} in publishing`}
+                  >
+                    {isSelected && <Check size={10} strokeWidth={3} />}
+                  </button>
+                  <span>{chan.shortName}</span>
+                  {isLive && <span className="cp-channel-live-dot" title="Connected Live" />}
+                </div>
+              );
+            })}
 
-                    <button
-                      type="button"
-                      className="cs-ai-action-chip"
-                      onClick={() => {
-                        const currentCopy = variants[activePlatform] || '';
-                        setVariants({
-                          instagram: currentCopy,
-                          facebook: currentCopy,
-                          x_twitter: currentCopy.slice(0, 280),
-                          linkedin: currentCopy,
-                          tiktok: currentCopy,
-                          youtube: currentCopy,
-                          pinterest: currentCopy.slice(0, 500),
-                        });
-                        setIsDirty(true);
-                        setSaveSuccess(`Synced ${activePlatform.toUpperCase()} copy across all channels!`);
-                        setTimeout(() => setSaveSuccess(null), 3000);
-                      }}
-                      title="Sync current text to all channels"
-                    >
-                      <Layers size={12} color="var(--accent-primary)" />
-                      <span>Sync All 5</span>
-                    </button>
+            <button
+              type="button"
+              className="cp-icon-action"
+              onClick={() =>
+                selectedLiveChannels.length === LIVE_CHANNELS_CONFIG.length
+                  ? deselectAllLiveChannels()
+                  : selectAllLiveChannels()
+              }
+              style={{ marginLeft: 'auto' }}
+            >
+              {selectedLiveChannels.length === LIVE_CHANNELS_CONFIG.length ? 'Clear All' : 'Select All'}
+            </button>
 
-                    <button
-                      type="button"
-                      className="cs-ai-action-chip"
-                      onClick={() => {
-                        navigator.clipboard?.writeText(variants[activePlatform] || '');
-                        showToast(`Copied ${activePlatform.toUpperCase()} copy to clipboard!`, 'success');
-                      }}
-                    >
-                      <Copy size={12} />
-                      <span>Copy</span>
-                    </button>
-                  </div>
+            <button
+              type="button"
+              className="cp-icon-action"
+              onClick={() => setShowTitleInput((v) => !v)}
+              title="Add or edit internal campaign title"
+            >
+              <FileText size={12} />
+              <span>{showTitleInput ? 'Hide Title' : 'Post Title'}</span>
+            </button>
+          </div>
 
-                  <span
+          {/* Optional Campaign Title Input */}
+          {showTitleInput && (
+            <div style={{ marginBottom: '12px' }}>
+              <input
+                type="text"
+                className="form-input"
+                value={title}
+                onChange={(e) => {
+                  setTitle(e.target.value);
+                  setIsDirty(true);
+                }}
+                placeholder="Campaign / post title (internal reference)..."
+                style={{
+                  width: '100%',
+                  borderRadius: '12px',
+                  padding: '9px 13px',
+                  fontSize: '0.84rem',
+                  fontWeight: 600,
+                }}
+              />
+            </div>
+          )}
+
+          {/* Main Composer Textarea (Mockup Match) */}
+          <div className="cp-textarea-box">
+            <textarea
+              ref={postTextareaRef}
+              className="cp-textarea"
+              placeholder="e.g. Share our new product launch..."
+              value={variants[activePlatform]}
+              onChange={(e) => {
+                const nextVal = e.target.value;
+                setVariants((prev) => ({
+                  ...prev,
+                  [activePlatform]: nextVal,
+                }));
+                if (!seedPrompt.trim()) {
+                  setSeedPrompt(nextVal);
+                }
+                setIsDirty(true);
+              }}
+            />
+
+            {/* Quick Emoji Picker Popover */}
+            {showEmojiPicker && (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '6px 14px',
+                  borderTop: '1px solid var(--border-subtle)',
+                  background: 'var(--bg-surface-elevated)',
+                  flexWrap: 'wrap',
+                }}
+              >
+                {quickEmojis.map((em) => (
+                  <button
+                    key={em}
+                    type="button"
+                    onClick={() => {
+                      setVariants((prev) => ({
+                        ...prev,
+                        [activePlatform]: prev[activePlatform] + em,
+                      }));
+                      setIsDirty(true);
+                    }}
                     style={{
-                      fontSize: '0.74rem',
-                      fontFamily: 'var(--font-mono)',
-                      fontWeight: 700,
-                      color: currentCharCount > currentLimit ? 'var(--accent-rose)' : 'var(--text-secondary)',
+                      border: 'none',
+                      background: 'transparent',
+                      fontSize: '1.08rem',
+                      cursor: 'pointer',
+                      padding: '2px 5px',
+                      borderRadius: '6px',
                     }}
                   >
-                    {currentCharCount.toLocaleString()} / {currentLimit.toLocaleString()}
-                  </span>
-                </div>
-              </div>
-
-              {/* AI Quick Polish & Tone Operations */}
-              <div className="cs-ai-actions-wrap">
-                <span
-                  style={{
-                    fontSize: '0.68rem',
-                    fontWeight: 800,
-                    color: 'var(--text-muted)',
-                    textTransform: 'uppercase',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    marginRight: '2px',
-                  }}
-                >
-                  <Sparkles size={11} color="var(--accent-primary)" />
-                  <span>AI Polish:</span>
-                </span>
-
-                {AI_ACTIONS.filter((a) => a.id !== 'translate').map((action) => (
-                  <button
-                    key={action.id}
-                    type="button"
-                    className="cs-ai-action-chip"
-                    onClick={() => handleTransformCopy(action.id)}
-                    disabled={isTransforming}
-                    title={action.title}
-                  >
-                    <span>{action.icon}</span>
-                    <span>{action.label}</span>
+                    {em}
                   </button>
                 ))}
+              </div>
+            )}
 
-                {/* Translate action */}
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', marginLeft: 'auto' }}>
+            <div className="cp-textarea-footer">
+              <div className="cp-textarea-tools">
+                <button
+                  type="button"
+                  className="cp-icon-action"
+                  onClick={handleInsertSmartHashtags}
+                  title="Insert relevant hashtags"
+                >
+                  <Hash size={13} />
+                  <span>Hashtags</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="cp-icon-action"
+                  onClick={() => setShowEmojiPicker((v) => !v)}
+                  title="Insert emoji"
+                >
+                  <Smile size={13} />
+                  <span>Emoji</span>
+                </button>
+
+                {variants[activePlatform].trim().length > 0 && (
+                  <>
+                    <button
+                      type="button"
+                      className="cp-icon-action"
+                      onClick={handleSyncCopyToAllChannels}
+                      title="Copy this text to all channels"
+                    >
+                      <Layers size={13} />
+                      <span>Sync All</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className="cp-icon-action"
+                      onClick={() => {
+                        navigator.clipboard.writeText(variants[activePlatform]);
+                        showToast('Caption copied to clipboard!', 'success');
+                      }}
+                      title="Copy caption"
+                    >
+                      <Copy size={13} />
+                      <span>Copy</span>
+                    </button>
+                  </>
+                )}
+              </div>
+
+              <span
+                className={`cp-char-counter ${
+                  currentCharCount > currentLimit
+                    ? 'over'
+                    : charPercentage >= 85
+                      ? 'warn'
+                      : ''
+                }`}
+              >
+                {currentCharCount}/{currentLimit}
+              </span>
+            </div>
+          </div>
+
+          {/* Quick Option Chips Row (Mockup Match) */}
+          <div className="cp-quick-options">
+            <button
+              type="button"
+              className="cp-quick-chip"
+              disabled={isGenerating}
+              onClick={() =>
+                handleQuickOptionClick(
+                  'Trending Topic',
+                  `Create an engaging, timely social media post from ${activeBrand?.name || 'our brand'} commenting on a trending industry topic with a strong conversation-starting question.`,
+                  'viral_hook'
+                )
+              }
+            >
+              <Flame size={15} color="#4f46e5" />
+              <span>Trending Topic</span>
+            </button>
+
+            <button
+              type="button"
+              className="cp-quick-chip"
+              disabled={isGenerating}
+              onClick={() =>
+                handleQuickOptionClick(
+                  'Product Launch',
+                  `Announce an exciting new product launch from ${activeBrand?.name || 'our brand'} highlighting top customer benefits, key features, and a clear call to action.`,
+                  'promotional_launch'
+                )
+              }
+            >
+              <ShoppingBag size={15} color="#e11d48" />
+              <span>Product Launch</span>
+            </button>
+
+            <button
+              type="button"
+              className="cp-quick-chip"
+              disabled={isGenerating}
+              onClick={() =>
+                handleQuickOptionClick(
+                  'Tips & Tricks',
+                  `Share 3 practical, high-value tips and tricks from ${activeBrand?.name || 'our brand'} that help our audience get faster results today.`,
+                  'educational_tips'
+                )
+              }
+            >
+              <Wand2 size={15} color="#f59e0b" />
+              <span>Tips & Tricks</span>
+            </button>
+
+            <div style={{ position: 'relative' }}>
+              <button
+                type="button"
+                className="cp-quick-chip"
+                onClick={() => setShowMoreQuickOptions((v) => !v)}
+              >
+                <span>More</span>
+                <ChevronDown size={14} />
+              </button>
+
+              {showMoreQuickOptions && (
+                <div className="cp-more-menu">
                   <button
                     type="button"
-                    className="cs-ai-action-chip"
-                    onClick={() => handleTransformCopy('translate', selectedLanguage)}
-                    disabled={isTransforming}
+                    className="cp-more-item"
+                    onClick={() =>
+                      handleQuickOptionClick(
+                        'Client Success Story',
+                        `Write a compelling customer success spotlight for ${activeBrand?.name || 'our brand'} showing measurable impact and authentic gratitude.`,
+                        'thought_leadership'
+                      )
+                    }
                   >
-                    <Globe size={11} color="var(--accent-primary)" />
-                    <span>Translate:</span>
+                    <Star size={14} color="#f59e0b" />
+                    <span>Client Impact Story</span>
                   </button>
-                  <select
-                    className="form-select"
-                    value={selectedLanguage}
-                    onChange={(e) => setSelectedLanguage(e.target.value)}
-                    style={{
-                      padding: '2px 6px',
-                      fontSize: '0.72rem',
-                      height: '26px',
-                      width: 'auto',
-                      fontWeight: 600,
-                    }}
+                  <button
+                    type="button"
+                    className="cp-more-item"
+                    onClick={() =>
+                      handleQuickOptionClick(
+                        'Exclusive Offer',
+                        `Craft a high-converting limited-time special offer post for ${activeBrand?.name || 'our brand'} with urgency and clear next steps.`,
+                        'promotional_launch'
+                      )
+                    }
                   >
-                    {TARGET_LANGUAGES.map((lang) => (
-                      <option key={lang} value={lang}>
-                        {lang}
-                      </option>
-                    ))}
-                  </select>
+                    <Zap size={14} color="#8b5cf6" />
+                    <span>Exclusive Offer / Promo</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="cp-more-item"
+                    onClick={() =>
+                      handleQuickOptionClick(
+                        'Behind the Scenes',
+                        `Create a warm behind-the-scenes post showcasing the people, craft, and culture at ${activeBrand?.name || 'our brand'}.`,
+                        'thought_leadership'
+                      )
+                    }
+                  >
+                    <Film size={14} color="#06b6d4" />
+                    <span>Behind the Scenes</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="cp-more-item"
+                    onClick={() =>
+                      handleQuickOptionClick(
+                        'Community Poll',
+                        `Write an engaging interactive question / poll post from ${activeBrand?.name || 'our brand'} inviting followers to vote in the comments.`,
+                        'viral_hook'
+                      )
+                    }
+                  >
+                    <MessageCircle size={14} color="#10b981" />
+                    <span>Interactive Poll / Question</span>
+                  </button>
                 </div>
-              </div>
+              )}
             </div>
+          </div>
 
-          {/* ----------------------------------------------------------------- */}
-          {/* SECTION 3: VISUALS & MEDIA                                        */}
-          {/* ----------------------------------------------------------------- */}
-          <div id="cs-section-visuals" className="cs-stage-card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
-              <span style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
-                3. Visuals &amp; Media
-              </span>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => setIsUrlInputOpen(!isUrlInputOpen)}
-                  style={{ padding: '4px 10px', fontSize: '0.74rem' }}
-                >
-                  <LinkIcon size={12} />
-                  <span>URL</span>
-                </button>
-
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={openMediaSelector}
-                  style={{ padding: '4px 10px', fontSize: '0.74rem' }}
-                >
-                  <Grid size={12} color="var(--accent-primary)" />
-                  <span>Gallery ({designCreations.length})</span>
-                </button>
+          {/* ================================================================= */}
+          {/* ADD MEDIA SECTION (MOCKUP MATCH + CREATIVE STUDIO SHORTCUTS)      */}
+          {/* ================================================================= */}
+          <div className="cp-media-section">
+            <div className="cp-media-head">
+              <div>
+                <h3 className="cp-media-title">
+                  Add Media <span className="cp-media-optional">(Optional)</span>
+                </h3>
+                <p className="cp-media-sub">Upload an image or pick from library</p>
               </div>
-            </div>
 
-              {/* 4 Creative Studio Actions */}
-              <div className="cs-creative-actions-grid" style={{ marginBottom: '14px' }}>
+              <div className="cp-studio-shortcuts">
                 <button
                   type="button"
-                  className="cs-creative-action-card featured"
+                  className="cp-studio-chip"
                   onClick={handleOpenAiPosterModal}
+                  title="Generate a branded graphic with AI"
                 >
-                  <div className="cs-creative-icon-box" style={{ background: 'var(--gradient-brand)', color: '#ffffff' }}>
-                    <Sparkles size={16} />
-                  </div>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 800, fontSize: '0.8rem', color: 'var(--text-primary)' }}>
-                      AI Magic Poster
-                    </div>
-                    <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)' }}>
-                      1-Click Visual
-                    </div>
-                  </div>
+                  <Sparkles size={12} color="#8b5cf6" />
+                  <span>AI Poster</span>
                 </button>
-
                 <button
                   type="button"
-                  className="cs-creative-action-card"
+                  className="cp-studio-chip"
                   onClick={() => {
                     setCanvaPreloadData(null);
                     setIsCanvaStudioOpen(true);
                   }}
+                  title="Design custom graphics in Design Studio"
                 >
-                  <div className="cs-creative-icon-box" style={{ background: 'rgba(236, 72, 153, 0.15)', color: '#ec4899' }}>
-                    <PenTool size={16} />
-                  </div>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 700, fontSize: '0.8rem', color: 'var(--text-primary)' }}>
-                      Design Studio
-                    </div>
-                    <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)' }}>
-                      Layers &amp; Art
-                    </div>
-                  </div>
+                  <Palette size={12} color="#ec4899" />
+                  <span>Design Studio</span>
                 </button>
-
                 <button
                   type="button"
-                  className="cs-creative-action-card"
+                  className="cp-studio-chip"
                   onClick={() => setIsReelStudioOpen(true)}
+                  title="Create animated Reels & short videos"
                 >
-                  <div className="cs-creative-icon-box" style={{ background: 'rgba(139, 92, 246, 0.15)', color: '#8b5cf6' }}>
-                    <Film size={16} />
-                  </div>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 700, fontSize: '0.8rem', color: 'var(--text-primary)' }}>
-                      9:16 Reel Studio
-                    </div>
-                    <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)' }}>
-                      Vertical Video
-                    </div>
-                  </div>
-                </button>
-
-                <label className="cs-creative-action-card" style={{ margin: 0, cursor: 'pointer' }}>
-                  <div className="cs-creative-icon-box" style={{ background: 'rgba(16, 185, 129, 0.15)', color: '#10b981' }}>
-                    <Upload size={16} />
-                  </div>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 700, fontSize: '0.8rem', color: 'var(--text-primary)' }}>
-                      Upload Media
-                    </div>
-                    <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)' }}>
-                      From Computer
-                    </div>
-                  </div>
-                  <input
-                    type="file"
-                    ref={fileInputRef}
-                    accept="image/*"
-                    style={{ display: 'none' }}
-                    onChange={handleFileUpload}
-                    disabled={isUploadingFile}
-                  />
-                </label>
-              </div>
-
-              {/* URL Input Form */}
-              {isUrlInputOpen && (
-                <form onSubmit={handleAttachUrl} style={{ display: 'flex', gap: '8px', marginBottom: '12px' }}>
-                  <input
-                    type="url"
-                    className="form-input"
-                    placeholder="Paste image URL (https://...) to attach to brand post"
-                    value={imageUrlInput}
-                    onChange={(e) => setImageUrlInput(e.target.value)}
-                    style={{ fontSize: '0.8rem', padding: '6px 10px', height: '34px' }}
-                    required
-                  />
-                  <button
-                    type="submit"
-                    className="btn btn-primary btn-sm"
-                    disabled={isUploadingFile}
-                    style={{ height: '34px', padding: '0 12px' }}
-                  >
-                    Attach
-                  </button>
-                </form>
-              )}
-
-              {/* Attached Asset Showcase Card */}
-              {currentAsset && (
-                <div className="cs-media-attachment-box" style={{ marginBottom: '14px' }}>
-                  <img
-                    src={currentAsset.thumbnailUrl || currentAsset.publicUrl}
-                    alt="Attached Creative"
-                    className="cs-media-preview-thumb"
-                  />
-
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '4px', flexWrap: 'wrap' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
-                        <span style={{ fontSize: '0.64rem', fontWeight: 800, padding: '1px 6px', borderRadius: '4px', background: 'rgba(16, 185, 129, 0.16)', color: 'var(--accent-emerald)' }}>
-                          ✓ ATTACHED
-                        </span>
-                        <span style={{ fontWeight: 700, fontSize: '0.84rem', color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {currentAsset.title || currentAsset.metadata?.title || currentAsset.fileName}
-                        </span>
-                      </div>
-
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <select
-                          className="form-select"
-                          value={currentAsset.folder || currentAsset.metadata?.folder || 'General'}
-                          onChange={(e) => handleAssignDesignFolder(currentAsset, e.target.value)}
-                          style={{ padding: '1px 6px', fontSize: '0.7rem', height: '24px', width: 'auto', fontWeight: 600 }}
-                        >
-                          {brandFolders.map((bf) => (
-                            <option key={bf} value={bf}>📁 {bf}</option>
-                          ))}
-                        </select>
-
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={(e) => handleToggleDesignFavorite(e, currentAsset)}
-                          style={{ padding: '2px 5px', color: (currentAsset.favorite || currentAsset.metadata?.favorite) ? '#fbbf24' : 'var(--text-muted)' }}
-                          title="Favorite in brand library"
-                        >
-                          <Star size={13} fill={(currentAsset.favorite || currentAsset.metadata?.favorite) ? '#fbbf24' : 'none'} />
-                        </button>
-                      </div>
-                    </div>
-
-                    <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
-                      <button
-                        type="button"
-                        className="cs-ai-action-chip"
-                        onClick={(e) => handleEditDesignInCanva(e, currentAsset)}
-                      >
-                        <PenTool size={11} color="#ec4899" />
-                        <span>Customize in Studio</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        className="cs-ai-action-chip"
-                        onClick={() => handleDuplicateDesignInBrand(currentAsset)}
-                      >
-                        <Copy size={11} color="#10b981" />
-                        <span>Duplicate</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        className="cs-ai-action-chip"
-                        onClick={() => handleSyncMediaToAllChannels(currentAsset)}
-                      >
-                        <Layers size={11} color="var(--accent-primary)" />
-                        <span>Sync All 5</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        className="cs-ai-action-chip"
-                        onClick={handleRemoveMedia}
-                        style={{ color: 'var(--accent-rose)' }}
-                      >
-                        <Trash2 size={11} />
-                        <span>Detach</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Per-Brand Saved Visuals Carousel */}
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                  <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                    Saved {activeBrand?.name || 'Brand'} Visuals — Click to Reuse
-                  </span>
-                  {designCreations.length > 0 && (
-                    <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                      {designCreations.length} asset{designCreations.length === 1 ? '' : 's'}
-                    </span>
-                  )}
-                </div>
-
-                {isLoadingDesigns ? (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px', color: 'var(--text-muted)', fontSize: '0.78rem' }}>
-                    <RefreshCw size={14} className="spin" />
-                    <span>Loading brand library...</span>
-                  </div>
-                ) : designCreations.length > 0 ? (
-                  <div
-                    style={{
-                      display: 'flex',
-                      gap: '8px',
-                      overflowX: 'auto',
-                      paddingBottom: '4px',
-                      scrollbarWidth: 'thin',
-                    }}
-                  >
-                    {designCreations.map((design) => {
-                      const isSelected = Boolean(
-                        (currentAsset?.id && currentAsset.id === design.id) ||
-                          (currentAsset?.publicUrl && currentAsset.publicUrl === design.publicUrl)
-                      );
-                      const titleText = design.title || design.metadata?.title || design.fileName || 'Graphic';
-                      const folderText = design.folder || design.metadata?.folder || 'General';
-                      const isFav = Boolean(design.favorite || design.metadata?.favorite);
-
-                      return (
-                        <div
-                          key={design.id}
-                          onClick={() => handleSelectDesignForPost(design)}
-                          style={{
-                            width: '110px',
-                            minWidth: '110px',
-                            borderRadius: '8px',
-                            background: isSelected ? 'rgba(139, 92, 246, 0.14)' : 'var(--bg-surface-elevated)',
-                            border: isSelected ? '2px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
-                            cursor: 'pointer',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            overflow: 'hidden',
-                            transition: 'all 0.15s ease',
-                          }}
-                          title={`Click to use "${titleText}" (${folderText})`}
-                        >
-                          <div style={{ width: '100%', height: '70px', background: '#070a12', position: 'relative', overflow: 'hidden' }}>
-                            <img
-                              src={design.thumbnailUrl || design.publicUrl}
-                              alt={titleText}
-                              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                            />
-                            {isSelected && (
-                              <span
-                                style={{
-                                  position: 'absolute',
-                                  top: '4px',
-                                  left: '4px',
-                                  padding: '1px 5px',
-                                  background: '#10b981',
-                                  borderRadius: '3px',
-                                  fontSize: '0.55rem',
-                                  fontWeight: 800,
-                                  color: '#ffffff',
-                                }}
-                              >
-                                ✓ IN USE
-                              </span>
-                            )}
-                            {isFav && (
-                              <span style={{ position: 'absolute', top: '4px', right: '4px', color: '#fbbf24' }}>
-                                ★
-                              </span>
-                            )}
-                          </div>
-                          <div style={{ padding: '4px 6px' }}>
-                            <div style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                              {titleText}
-                            </div>
-                            <div style={{ fontSize: '0.62rem', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                              📁 {folderText}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <div
-                    style={{
-                      padding: '14px',
-                      borderRadius: 'var(--radius-md)',
-                      border: '1px dashed var(--border-medium)',
-                      textAlign: 'center',
-                      fontSize: '0.78rem',
-                      color: 'var(--text-secondary)',
-                    }}
-                  >
-                    No saved visuals for <strong>{activeBrand?.name}</strong> yet. Use <strong>AI Magic Poster</strong> or <strong>Design Studio</strong> above to create your first visual!
-                  </div>
-                )}
-              </div>
-          </div>
-
-          {/* ----------------------------------------------------------------- */}
-          {/* SECTION 4: PUBLISH & SCHEDULE                                     */}
-          {/* ----------------------------------------------------------------- */}
-          <div id="cs-section-publish" className="cs-stage-card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
-              <span style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
-                4. Publish &amp; Schedule
-              </span>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={selectAllLiveChannels}
-                  style={{ padding: '3px 8px', fontSize: '0.72rem' }}
-                >
-                  Select All
+                  <Video size={12} color="#06b6d4" />
+                  <span>Video & Reels</span>
                 </button>
                 <button
                   type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={deselectAllLiveChannels}
-                  style={{ padding: '3px 8px', fontSize: '0.72rem' }}
+                  className="cp-studio-chip"
+                  onClick={() => setIsUrlInputOpen((v) => !v)}
+                  title="Attach image from URL"
                 >
-                  Clear
+                  <LinkIcon size={12} />
+                  <span>URL</span>
                 </button>
               </div>
             </div>
 
-              {/* Target Channel Cards */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '8px', marginBottom: '16px' }}>
-                {(['facebook', 'instagram', 'x_twitter', 'linkedin', 'tiktok'] as const).map((plat) => {
-                  const isArmed = selectedLiveChannels.includes(plat);
-                  const matchedAcc = socialAccounts.find(
-                    (a) => a.platform?.toLowerCase() === plat.toLowerCase()
-                  );
-                  const isLive = Boolean(
-                    matchedAcc && (matchedAcc.isActive ?? matchedAcc.is_active ?? false) && matchedAcc.metadata?.isSandbox !== true
-                  );
-                  const label = {
-                    facebook: 'Facebook',
-                    instagram: 'Instagram',
-                    x_twitter: 'X / Twitter',
-                    linkedin: 'LinkedIn',
-                    tiktok: 'TikTok',
-                  }[plat];
-                  const icon = {
-                    facebook: '📘',
-                    instagram: '📸',
-                    x_twitter: '🐦',
-                    linkedin: '💼',
-                    tiktok: '🎵',
-                  }[plat];
-
-                  return (
-                    <div
-                      key={plat}
-                      onClick={() => toggleLiveChannel(plat)}
-                      style={{
-                        padding: '10px',
-                        borderRadius: '8px',
-                        border: isArmed ? '2px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
-                        background: isArmed ? 'rgba(139, 92, 246, 0.08)' : 'var(--bg-surface-elevated)',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '6px',
-                        transition: 'all 0.15s ease',
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                        <span style={{ fontSize: '1rem' }}>{icon}</span>
-                        <span
-                          style={{
-                            width: '7px',
-                            height: '7px',
-                            borderRadius: '50%',
-                            background: isLive ? '#10b981' : 'rgba(148, 163, 184, 0.45)',
-                          }}
-                          title={isLive ? 'Live Account Connected' : 'Draft / Sandbox'}
-                        />
-                      </div>
-                      <div style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                        {label}
-                      </div>
-                      <div style={{ fontSize: '0.66rem', fontWeight: 800, color: isArmed ? 'var(--accent-primary)' : 'var(--text-muted)' }}>
-                        {isArmed ? '✓ SELECTED' : '+ INCLUDE'}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Schedule For Later Box */}
-              <div
+            {/* Optional Image URL Input Bar */}
+            {isUrlInputOpen && (
+              <form
+                onSubmit={handleAttachUrl}
                 style={{
-                  padding: '12px 14px',
-                  borderRadius: '10px',
-                  background: 'var(--bg-surface-elevated)',
-                  border: '1px solid var(--border-subtle)',
-                  marginBottom: '14px',
+                  display: 'flex',
+                  gap: '8px',
+                  marginBottom: '12px',
+                  alignItems: 'center',
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-                  <CalendarIcon size={14} color="var(--accent-primary)" />
-                  <span style={{ fontSize: '0.78rem', fontWeight: 750, color: 'var(--text-primary)' }}>
-                    Schedule for Future Automated Publishing
-                  </span>
-                </div>
-                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: 1, minWidth: '160px' }}>
-                    <label style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Date:</label>
-                    <input
-                      type="date"
-                      className="form-input"
-                      value={scheduledDate}
-                      onChange={(e) => setScheduledDate(e.target.value)}
-                      style={{ padding: '6px 10px', fontSize: '0.78rem', height: '34px' }}
-                    />
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: 1, minWidth: '130px' }}>
-                    <label style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Time:</label>
-                    <input
-                      type="time"
-                      className="form-input"
-                      value={scheduledTime}
-                      onChange={(e) => setScheduledTime(e.target.value)}
-                      style={{ padding: '6px 10px', fontSize: '0.78rem', height: '34px' }}
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={handleSchedulePost}
-                    disabled={isScheduling}
-                    style={{ height: '34px', padding: '0 14px', display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 700 }}
-                  >
-                    <Clock size={13} color="var(--accent-primary)" />
-                    <span>{isScheduling ? 'Scheduling...' : 'Schedule Post'}</span>
-                  </button>
-                </div>
-              </div>
-          </div>
-        </div>
-
-        {/* =================================================================== */}
-        {/* RIGHT COLUMN: STICKY REAL-TIME PLATFORM PREVIEW                     */}
-        {/* =================================================================== */}
-        <div className="cs-preview-column">
-          <div className="cs-preview-card">
-            {/* Header with Switcher Tabs */}
-            <div className="cs-preview-header">
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <Eye size={15} color="var(--accent-primary)" />
-                  <span style={{ fontSize: '0.88rem', fontWeight: 800 }}>Live Feed Preview</span>
-                </div>
+                <input
+                  type="url"
+                  className="form-input"
+                  value={imageUrlInput}
+                  onChange={(e) => setImageUrlInput(e.target.value)}
+                  placeholder="https://example.com/your-image.jpg"
+                  required
+                  style={{ flex: 1, borderRadius: '10px', padding: '8px 12px', fontSize: '0.84rem' }}
+                />
                 <button
-                  type="button"
-                  className="cs-preview-edit-text-btn"
-                  onClick={handleFocusEditCaption}
-                  title="Click to edit post caption & copy on the left"
+                  type="submit"
+                  className="btn btn-primary btn-sm"
+                  disabled={isUploadingFile}
+                  style={{ borderRadius: '10px', padding: '8px 14px' }}
                 >
-                  <Edit3 size={12} />
-                  <span>Edit Text</span>
+                  {isUploadingFile ? 'Attaching...' : 'Attach'}
                 </button>
-              </div>
-
-              <div className="cs-preview-platform-pills">
-                {([
-                  { id: 'facebook', label: 'FB' },
-                  { id: 'instagram', label: 'IG' },
-                  { id: 'x_twitter', label: 'X' },
-                  { id: 'linkedin', label: 'IN' },
-                  { id: 'tiktok', label: 'TT' },
-                  { id: 'youtube', label: 'YT' },
-                  { id: 'pinterest', label: 'PIN' },
-                ] as const).map((plat) => (
-                  <button
-                    key={plat.id}
-                    type="button"
-                    className={`cs-preview-platform-pill preview-pill-${plat.id} ${activePlatform === plat.id ? 'active' : ''}`}
-                    onClick={() => setActivePlatform(plat.id)}
-                  >
-                    {plat.label}
-                  </button>
-                ))}
                 <button
                   type="button"
                   className="btn btn-ghost btn-sm"
-                  onClick={() => {
-                    setPreviewPlatform(activePlatform);
-                    setIsPreviewModalOpen(true);
-                  }}
-                  style={{ padding: '2px 5px' }}
-                  title="Expand Fullscreen"
+                  onClick={() => setIsUrlInputOpen(false)}
                 >
-                  <Maximize2 size={12} />
+                  <X size={14} />
                 </button>
-              </div>
-            </div>
+              </form>
+            )}
 
-            {/* Authentic Device Frame */}
-            <div className="cs-device-frame">
-              {activePlatform === 'tiktok' ? (
-                <div
-                  style={{
-                    position: 'relative',
-                    width: '100%',
-                    height: '520px',
-                    background: '#05070d',
-                    overflow: 'hidden',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'flex-end',
-                  }}
-                >
-                  {currentAsset ? (
-                    (currentAsset.mediaType === 'video' || (currentAsset.mimeType && currentAsset.mimeType.startsWith('video/')) || (currentAsset.publicUrl && (currentAsset.publicUrl.endsWith('.mp4') || currentAsset.publicUrl.endsWith('.webm')))) ? (
+            {/* Split Drag & Drop Zone + Thumbnail Preview (Mockup Match) */}
+            <div
+              className={`cp-dropzone-shell ${isDraggingMedia ? 'dragging' : ''} ${!currentAsset ? 'no-media' : ''}`}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDraggingMedia(true);
+              }}
+              onDragLeave={() => setIsDraggingMedia(false)}
+              onDrop={handleDropMedia}
+            >
+              <div
+                className="cp-dropzone-area"
+                onClick={() => fileInputRef.current?.click()}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    fileInputRef.current?.click();
+                  }
+                }}
+              >
+                <UploadCloud size={34} strokeWidth={1.7} className="cp-dropzone-icon" />
+                <div className="cp-dropzone-main-text">
+                  {isUploadingFile ? 'Uploading media...' : 'Drag & drop your image here'}
+                </div>
+                <div className="cp-dropzone-sub-text">
+                  or{' '}
+                  <button
+                    type="button"
+                    className="cp-dropzone-link"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openMediaSelector();
+                    }}
+                  >
+                    choose from library
+                  </button>
+                </div>
+              </div>
+
+              {currentAsset && (
+                <div className="cp-media-thumb-card">
+                  <button
+                    type="button"
+                    className="cp-media-remove-btn"
+                    onClick={handleRemoveMedia}
+                    title="Remove media"
+                    aria-label="Remove attached media"
+                  >
+                    <X size={13} strokeWidth={2.8} />
+                  </button>
+
+                  <div className="cp-media-thumb-inner">
+                    {currentAsset.mediaType === 'video' || currentAsset.mimeType?.startsWith('video/') ? (
                       <video
-                        src={currentAsset.publicUrl}
-                        controls
+                        src={currentAsset.publicUrl || currentAsset.thumbnailUrl}
+                        muted
                         playsInline
-                        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+                        loop
                       />
                     ) : (
                       <img
                         src={currentAsset.thumbnailUrl || currentAsset.publicUrl}
-                        alt="Attached TikTok Visual"
-                        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+                        alt={currentAsset.title || currentAsset.fileName || 'Attached media'}
                       />
-                    )
-                  ) : (
-                    <div
-                      style={{
-                        position: 'absolute',
-                        inset: 0,
-                        background: 'linear-gradient(180deg, #180b2b 0%, #0d0617 55%, #05020a 100%)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        flexDirection: 'column',
-                        gap: '10px',
-                        padding: '20px',
-                        textAlign: 'center',
-                      }}
-                    >
-                      <Film size={28} color="#ff0050" />
-                      <div style={{ fontSize: '0.85rem', color: '#ffffff', fontWeight: 800 }}>
-                        9:16 Vertical Reel Preview
-                      </div>
+                    )}
+
+                    <div className="cp-media-thumb-actions">
                       <button
                         type="button"
-                        className="btn btn-primary btn-sm"
-                        onClick={() => setIsReelStudioOpen(true)}
-                        style={{ fontSize: '0.72rem', padding: '5px 11px' }}
+                        className="cp-thumb-pill"
+                        onClick={(e) => handleEditDesignInCanva(e, currentAsset)}
+                        title="Edit in Design Studio"
                       >
-                        <Film size={12} />
-                        <span>Launch Reel Studio</span>
+                        Edit
                       </button>
-                    </div>
-                  )}
-
-                  <div
-                    style={{
-                      position: 'absolute',
-                      inset: 0,
-                      background: 'linear-gradient(to top, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.18) 60%, transparent 100%)',
-                      pointerEvents: 'none',
-                    }}
-                  />
-
-                  <div
-                    style={{
-                      position: 'absolute',
-                      right: '10px',
-                      bottom: '20px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      gap: '12px',
-                      zIndex: 10,
-                    }}
-                  >
-                    <div
-                      style={{
-                        width: '32px',
-                        height: '32px',
-                        borderRadius: '50%',
-                        background: 'var(--gradient-brand)',
-                        border: '2px solid #fff',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontWeight: 800,
-                        color: '#fff',
-                        fontSize: '0.7rem',
-                      }}
-                    >
-                      {(activeBrand?.name || 'B').slice(0, 2).toUpperCase()}
-                    </div>
-                    <Heart size={18} color="#ff0050" fill="#ff0050" />
-                    <MessageCircle size={18} color="#ffffff" fill="#ffffff" />
-                    <Bookmark size={18} color="#ffffff" fill="#ffffff" />
-                  </div>
-
-                  <div style={{ position: 'relative', zIndex: 10, padding: '12px', maxWidth: '85%' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                        <span style={{ fontWeight: 800, fontSize: '0.82rem', color: '#ffffff' }}>
-                          @{activeBrand?.slug || 'brand'}
-                        </span>
-                        <CheckCircle2 size={11} color="#20d5ec" />
-                      </div>
                       <button
                         type="button"
-                        onClick={handleFocusEditCaption}
-                        style={{
-                          background: 'rgba(139, 92, 246, 0.85)',
-                          border: 'none',
-                          borderRadius: '999px',
-                          color: '#ffffff',
-                          padding: '2px 8px',
-                          fontSize: '0.68rem',
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '3px',
-                        }}
-                        title="Edit TikTok caption on the left"
+                        className="cp-thumb-pill"
+                        onClick={() => handleSyncMediaToAllChannels(currentAsset)}
+                        title="Use this media on all channels"
                       >
-                        <Edit3 size={10} />
-                        <span>Edit Text</span>
+                        Sync All
                       </button>
                     </div>
-                    <p
-                      onClick={handleFocusEditCaption}
-                      style={{ margin: 0, fontSize: '0.74rem', color: '#f1f5f9', lineHeight: 1.4, maxHeight: '60px', overflow: 'hidden', cursor: 'pointer' }}
-                      title="Click to edit TikTok caption"
-                    >
-                      {variants.tiktok || <span style={{ opacity: 0.7, fontStyle: 'italic' }}>Click to add caption...</span>}
-                    </p>
                   </div>
                 </div>
-              ) : (
-                <>
-                  {/* Author Header */}
-                  <div className="cs-device-author-bar">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <div
-                        style={{
-                          width: '34px',
-                          height: '34px',
-                          borderRadius: '50%',
-                          background: 'var(--gradient-brand)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          fontWeight: 800,
-                          fontSize: '0.8rem',
-                          color: '#ffffff',
-                          flexShrink: 0,
-                        }}
-                      >
-                        {(activeBrand?.name || 'B').slice(0, 2).toUpperCase()}
-                      </div>
-                      <div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                          <span style={{ fontWeight: 800, fontSize: '0.82rem', color: 'var(--text-primary)' }}>
-                            {activeBrand?.name || 'Brand'}
-                          </span>
-                          <CheckCircle2 size={12} color="#3b82f6" />
-                        </div>
-                        <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
-                          @{activeBrand?.slug || 'brand'} • Just now • 🌐
-                        </div>
-                      </div>
-                    </div>
-                    <MoreHorizontal size={15} color="var(--text-muted)" />
-                  </div>
-
-                  {/* Visual Viewport */}
-                  <div className="cs-device-media-stage">
-                    {currentAsset ? (
-                      <>
-                        {(currentAsset.mediaType === 'video' || (currentAsset.mimeType && currentAsset.mimeType.startsWith('video/')) || (currentAsset.publicUrl && (currentAsset.publicUrl.endsWith('.mp4') || currentAsset.publicUrl.endsWith('.webm')))) ? (
-                          <video
-                            src={currentAsset.publicUrl}
-                            controls
-                            playsInline
-                            style={{ width: '100%', height: '100%', objectFit: 'contain', background: '#000' }}
-                          />
-                        ) : (
-                          <img
-                            src={currentAsset.thumbnailUrl || currentAsset.publicUrl}
-                            alt="Attached Graphic"
-                            style={{ width: '100%', height: '100%', objectFit: 'contain' }}
-                          />
-                        )}
-                        <div
-                          style={{
-                            position: 'absolute',
-                            bottom: '8px',
-                            right: '8px',
-                            display: 'flex',
-                            gap: '5px',
-                            alignItems: 'center',
-                          }}
-                        >
-                          <button
-                            type="button"
-                            onClick={handleFocusEditCaption}
-                            style={{
-                              padding: '4px 9px',
-                              borderRadius: '999px',
-                              background: 'var(--gradient-brand)',
-                              border: '1px solid rgba(255,255,255,0.3)',
-                              color: '#ffffff',
-                              fontSize: '0.68rem',
-                              fontWeight: 750,
-                              cursor: 'pointer',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '4px',
-                              backdropFilter: 'blur(8px)',
-                              boxShadow: '0 2px 8px rgba(139, 92, 246, 0.4)',
-                            }}
-                            title="Edit post text and caption on the left"
-                          >
-                            <Edit3 size={10} />
-                            <span>Edit Text</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={(e) => handleEditDesignInCanva(e, currentAsset)}
-                            style={{
-                              padding: '4px 8px',
-                              borderRadius: '999px',
-                              background: 'rgba(13, 17, 27, 0.82)',
-                              border: '1px solid rgba(255,255,255,0.2)',
-                              color: '#ffffff',
-                              fontSize: '0.68rem',
-                              fontWeight: 750,
-                              cursor: 'pointer',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '4px',
-                              backdropFilter: 'blur(8px)',
-                            }}
-                            title="Edit visual layers in Canva Studio"
-                          >
-                            <PenTool size={10} color="#f472b6" />
-                            <span>Edit Media</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={handleRemoveMedia}
-                            style={{
-                              padding: '4px 7px',
-                              borderRadius: '999px',
-                              background: 'rgba(239, 68, 68, 0.85)',
-                              border: '1px solid rgba(255,255,255,0.2)',
-                              color: '#ffffff',
-                              fontSize: '0.68rem',
-                              fontWeight: 750,
-                              cursor: 'pointer',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '3px',
-                              backdropFilter: 'blur(8px)',
-                            }}
-                          >
-                            <Trash2 size={10} />
-                            <span>Remove</span>
-                          </button>
-                        </div>
-                      </>
-                    ) : (
-                      <div className="cs-media-empty-placeholder">
-                        <div
-                          style={{
-                            width: '40px',
-                            height: '40px',
-                            borderRadius: '10px',
-                            background: 'rgba(236, 72, 153, 0.15)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            color: '#f472b6',
-                          }}
-                        >
-                          <Sparkles size={20} />
-                        </div>
-                        <div>
-                          <div style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: '0.9rem', color: 'var(--text-primary)' }}>
-                            Add a Visual
-                          </div>
-                          <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', maxWidth: '240px', marginTop: '2px' }}>
-                            Visual posts earn up to 2.3x higher engagement.
-                          </div>
-                        </div>
-                        <div style={{ display: 'flex', gap: '6px', marginTop: '2px', flexWrap: 'wrap', justifyContent: 'center' }}>
-                          <button
-                            type="button"
-                            className="btn btn-primary btn-sm"
-                            onClick={handleOpenAiPosterModal}
-                            style={{ fontSize: '0.7rem', padding: '4px 9px' }}
-                          >
-                            <Sparkles size={11} />
-                            <span>AI Poster</span>
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            onClick={() => {
-                              setCanvaPreloadData(null);
-                              setIsCanvaStudioOpen(true);
-                            }}
-                            style={{ fontSize: '0.7rem', padding: '4px 9px' }}
-                          >
-                            <PenTool size={11} />
-                            <span>Studio</span>
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Social Engagement Bar */}
-                  <div className="cs-device-engagement-bar">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.72rem', fontWeight: 600 }}>
-                        <Heart size={14} color="#f43f5e" /> Like
-                      </span>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.72rem', fontWeight: 600 }}>
-                        <MessageCircle size={14} /> Comment
-                      </span>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.72rem', fontWeight: 600 }}>
-                        <Share2 size={14} /> Share
-                      </span>
-                    </div>
-                    <Bookmark size={14} />
-                  </div>
-
-                  {/* Post Caption with Click-to-Edit */}
-                  <div
-                    className="cs-device-caption-box cs-device-caption-interactive"
-                    onClick={handleFocusEditCaption}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        handleFocusEditCaption();
-                      }
-                    }}
-                    title="Click anywhere to edit caption on the left"
-                  >
-                    <div className="cs-device-caption-text">
-                      {variants[activePlatform] ? (
-                        <span>{variants[activePlatform]}</span>
-                      ) : (
-                        <span style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>
-                          Your {activePlatform} post caption will appear here... Click to edit.
-                        </span>
-                      )}
-                    </div>
-                    <div className="cs-device-caption-edit-badge">
-                      <Edit3 size={11} />
-                      <span>Edit Text &amp; Caption</span>
-                    </div>
-                  </div>
-                </>
               )}
             </div>
 
-            {/* Pre-Flight Readiness Summary */}
-            <div className="cs-preflight-card">
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.72rem', fontWeight: 700 }}>
-                <span style={{ color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                  Pre-Flight Readiness
-                </span>
-                <span style={{ color: 'var(--accent-emerald)' }}>
-                  {selectedLiveChannels.length} Channel{selectedLiveChannels.length === 1 ? '' : 's'} Ready
-                </span>
+            {/* Pro Tip Footer (Mockup Match) */}
+            <div className="cp-protip">
+              <Lightbulb size={16} color="#f59e0b" style={{ flexShrink: 0 }} />
+              <span>
+                <strong>Pro Tip:</strong> {proTipMessage}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* RIGHT CARD: STICKY LIVE PREVIEW (MOCKUP MATCH) */}
+        <div className="cp-card cp-preview-sticky">
+          <div className="cp-preview-header">
+            <div className="cp-preview-title">
+              <Eye size={18} strokeWidth={2.2} />
+              <span>Live Preview</span>
+            </div>
+
+            <div className="cp-preview-controls">
+              <div className="cp-platform-select-wrap">
+                <select
+                  className="cp-platform-select"
+                  value={activePlatform}
+                  onChange={(e) => setActivePlatform(e.target.value as any)}
+                  aria-label="Preview social platform"
+                >
+                  {LIVE_CHANNELS_CONFIG.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.shortName}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown size={14} className="cp-platform-select-chevron" />
               </div>
 
-              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                <span
-                  style={{
-                    fontSize: '0.68rem',
-                    padding: '2px 7px',
-                    borderRadius: '4px',
-                    background: currentCharCount > 0 && currentCharCount <= currentLimit ? 'rgba(16, 185, 129, 0.12)' : 'rgba(245, 158, 11, 0.12)',
-                    color: currentCharCount > 0 && currentCharCount <= currentLimit ? 'var(--accent-emerald)' : 'var(--accent-amber)',
-                    fontWeight: 700,
-                  }}
-                >
-                  {currentCharCount > 0 && currentCharCount <= currentLimit ? '✓ Length OK' : '⚠ Check Length'}
-                </span>
+              <button
+                type="button"
+                className="cp-subtle-btn"
+                style={{ padding: '7px 9px' }}
+                onClick={() => {
+                  setPreviewPlatform(activePlatform);
+                  setIsPreviewModalOpen(true);
+                }}
+                title="Expand full-screen preview"
+              >
+                <Maximize2 size={14} />
+              </button>
+            </div>
+          </div>
 
-                <span
-                  style={{
-                    fontSize: '0.68rem',
-                    padding: '2px 7px',
-                    borderRadius: '4px',
-                    background: currentAsset ? 'rgba(16, 185, 129, 0.12)' : 'rgba(139, 92, 246, 0.12)',
-                    color: currentAsset ? 'var(--accent-emerald)' : 'var(--accent-primary)',
-                    fontWeight: 700,
-                  }}
-                >
-                  {currentAsset ? '✓ Media Attached' : '✦ Text-Only'}
+          {/* Native Social Feed Card */}
+          <div className="cp-feed-card">
+            <div className="cp-feed-author">
+              <div className="cp-feed-author-left">
+                <div className="cp-feed-avatar">
+                  {(activeBrand?.name || 'H').charAt(0).toUpperCase()}
+                </div>
+                <div style={{ minWidth: 0 }}>
+                  <div className="cp-feed-name-row">
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {activeBrand?.name || 'Hoasp International'}
+                    </span>
+                    <BadgeCheck size={16} fill="#1877f2" color="#ffffff" style={{ flexShrink: 0 }} />
+                  </div>
+                  <div className="cp-feed-meta">
+                    <span>
+                      {activePlatform === 'x_twitter'
+                        ? `@${activeBrand?.slug || 'hoasp'} · Just now`
+                        : activePlatform === 'linkedin'
+                          ? 'Official Page · 2h'
+                          : '2h'}
+                    </span>
+                    <span>·</span>
+                    <Globe size={11} />
+                  </div>
+                </div>
+              </div>
+              <MoreHorizontal size={18} color="var(--text-muted)" />
+            </div>
+
+            {/* Live Caption Preview */}
+            <div
+              className="cp-feed-caption"
+              onClick={handleFocusEditCaption}
+              title="Click to edit caption"
+            >
+              {variants[activePlatform].trim() ? (
+                renderHighlightedCaption(variants[activePlatform])
+              ) : (
+                <span className="cp-feed-caption-empty">
+                  Your {activeChannelConfig.shortName} caption will appear here as you type...
                 </span>
+              )}
+            </div>
+
+            {/* Live Media Preview */}
+            <div className="cp-feed-media">
+              {currentAsset ? (
+                currentAsset.mediaType === 'video' || currentAsset.mimeType?.startsWith('video/') ? (
+                  <video
+                    src={currentAsset.publicUrl || currentAsset.thumbnailUrl}
+                    controls
+                    playsInline
+                  />
+                ) : (
+                  <img
+                    src={currentAsset.publicUrl || currentAsset.thumbnailUrl}
+                    alt="Post preview visual"
+                  />
+                )
+              ) : (
+                <div className="cp-feed-media-empty">
+                  <ImageIcon size={34} strokeWidth={1.6} style={{ opacity: 0.9 }} />
+                  <div style={{ fontSize: '1.08rem', fontWeight: 800, letterSpacing: '-0.02em' }}>
+                    Dream Bigger, Create Better.
+                  </div>
+                  <div style={{ fontSize: '0.78rem', opacity: 0.85, maxWidth: '240px' }}>
+                    Upload a photo or generate a branded visual to preview it live here.
+                  </div>
+                  <div style={{ display: 'flex', gap: '8px', marginTop: '6px' }}>
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      style={{
+                        padding: '6px 12px',
+                        borderRadius: '999px',
+                        border: '1px solid rgba(255,255,255,0.4)',
+                        background: 'rgba(255,255,255,0.16)',
+                        color: '#ffffff',
+                        fontSize: '0.74rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Upload Image
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleOpenAiPosterModal}
+                      style={{
+                        padding: '6px 12px',
+                        borderRadius: '999px',
+                        border: 'none',
+                        background: '#ffffff',
+                        color: '#5b21b6',
+                        fontSize: '0.74rem',
+                        fontWeight: 750,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      ✨ AI Poster
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Engagement Metrics Bar */}
+            <div className="cp-feed-reactions">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <span style={{ letterSpacing: '-2px', fontSize: '0.88rem' }}>👍❤️😄</span>
+                <span style={{ fontWeight: 600 }}>428</span>
+              </div>
+              <div style={{ display: 'flex', gap: '12px' }}>
+                <span>34 comments</span>
+                <span>12 shares</span>
               </div>
             </div>
+
+            {/* Action Buttons Row */}
+            <div className="cp-feed-actions">
+              <div className="cp-feed-action-item">
+                {activePlatform === 'instagram' || activePlatform === 'tiktok' ? (
+                  <Heart size={16} />
+                ) : (
+                  <ThumbsUp size={16} />
+                )}
+                <span>Like</span>
+              </div>
+              <div className="cp-feed-action-item">
+                <MessageCircle size={16} />
+                <span>Comment</span>
+              </div>
+              <div className="cp-feed-action-item">
+                <Share2 size={16} />
+                <span>Share</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Compact Post Readiness Strip */}
+          <div className="cp-readiness-strip">
+            <span
+              style={{
+                color:
+                  currentCharCount === 0
+                    ? 'var(--text-muted)'
+                    : currentCharCount <= currentLimit
+                      ? '#059669'
+                      : '#ef4444',
+              }}
+            >
+              {currentCharCount === 0
+                ? '○ Ready for copy'
+                : currentCharCount <= currentLimit
+                  ? '✓ Length OK'
+                  : '⚠ Over limit'}
+            </span>
+            <span style={{ color: currentAsset ? '#059669' : 'var(--accent-primary)' }}>
+              {currentAsset ? '✓ Media attached' : '✦ Text-only'}
+            </span>
+            <span style={{ color: 'var(--text-secondary)' }}>
+              {selectedLiveChannels.length} channel{selectedLiveChannels.length === 1 ? '' : 's'}
+            </span>
           </div>
         </div>
       </div>
 
       {/* ===================================================================== */}
-      {/* 4. UNIFIED BOTTOM ACTION DOCK (DRAFT / SCHEDULE / PUBLISH)            */}
+      {/* 3. BOTTOM FLOATING SCHEDULE & PUBLISH BAR (MOCKUP MATCH)              */}
       {/* ===================================================================== */}
-      <div className="cs-action-dock">
-        <div className="cs-action-dock-left">
-          <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-            Publishing Targets:
-          </span>
-          <span
-            style={{
-              fontSize: '0.74rem',
-              fontWeight: 800,
-              padding: '3px 10px',
-              borderRadius: '999px',
-              background: selectedLiveChannels.length > 0 ? 'rgba(16, 185, 129, 0.14)' : 'rgba(245, 158, 11, 0.14)',
-              color: selectedLiveChannels.length > 0 ? 'var(--accent-emerald)' : 'var(--accent-amber)',
-            }}
-          >
-            {selectedLiveChannels.length > 0
-              ? `${selectedLiveChannels.length} Social Channel${selectedLiveChannels.length > 1 ? 's' : ''} Selected`
-              : 'No Channels Selected'}
-          </span>
-        </div>
+      <div className="cp-bottom-bar">
+        <div className="cp-schedule-group">
+          <div className="cp-schedule-label">
+            <Clock size={17} color="#6d28d9" />
+            <span>Schedule Post</span>
+          </div>
 
-        <div className="cs-action-dock-right">
-          {editingPostId && (
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={handleDuplicateSavedPostCurrent}
-              title="Duplicate current post as a new draft"
-              style={{ padding: '8px 12px', fontSize: '0.82rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '5px' }}
-            >
-              <Copy size={13} />
-              <span>Duplicate</span>
-            </button>
-          )}
+          <label className="cp-picker-pill" title="Select scheduled date">
+            <CalendarIcon size={15} color="var(--text-muted)" />
+            <input
+              type="date"
+              value={scheduledDate}
+              onChange={(e) => {
+                setScheduledDate(e.target.value);
+                setIsDirty(true);
+              }}
+            />
+          </label>
+
+          <label className="cp-picker-pill" title="Select scheduled time">
+            <Clock size={15} color="var(--text-muted)" />
+            <input
+              type="time"
+              value={scheduledTime}
+              onChange={(e) => {
+                setScheduledTime(e.target.value);
+                setIsDirty(true);
+              }}
+            />
+          </label>
 
           <button
             type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={handleSaveDraft}
-            style={{ padding: '8px 16px', fontSize: '0.82rem', fontWeight: 700 }}
-          >
-            {editingPostId ? 'Update Draft' : 'Save Draft'}
-          </button>
-
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
+            className="cp-secondary-action"
             onClick={handleSchedulePost}
             disabled={isScheduling}
-            style={{ padding: '8px 16px', fontSize: '0.82rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+            title="Queue this post for the chosen date & time"
           >
-            <Clock size={14} color="var(--accent-primary)" />
-            <span>{isScheduling ? 'Scheduling...' : 'Schedule Post'}</span>
+            <CalendarIcon size={14} color="#7c3aed" />
+            <span>{isScheduling ? 'Scheduling...' : 'Schedule'}</span>
+          </button>
+        </div>
+
+        <div className="cp-actions-right">
+          <button
+            type="button"
+            className="cp-secondary-action"
+            onClick={handleSaveDraft}
+          >
+            <span>{editingPostId ? 'Update Draft' : 'Save Draft'}</span>
           </button>
 
           <button
             type="button"
-            className="btn btn-primary btn-sm"
+            className="cp-publish-btn"
             onClick={() => {
               if (selectedLiveChannels.length === 0) {
-                showToast('Please select at least one target channel for live publishing.', 'error');
+                showToast('Please select at least one target channel to publish.', 'error');
+                return;
+              }
+              if (!variants[activePlatform].trim() && !Object.values(variants).some((v) => v.trim())) {
+                showToast('Write a post caption or use AI Assist before publishing.', 'error');
+                postTextareaRef.current?.focus();
                 return;
               }
               setIsLivePublishConfirmModalOpen(true);
             }}
             disabled={isPublishingLive}
-            style={{
-              padding: '8px 18px',
-              fontSize: '0.82rem',
-              fontWeight: 750,
-              background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-              border: 'none',
-              color: '#ffffff',
-              boxShadow: '0 4px 16px rgba(16, 185, 129, 0.35)',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-            }}
           >
-            <Send size={14} />
-            <span>{isPublishingLive ? 'Publishing...' : `Publish Live Now (${selectedLiveChannels.length})`}</span>
+            <Send size={17} />
+            <span>{isPublishingLive ? 'Publishing...' : 'Publish Post'}</span>
+            <ArrowRight size={17} />
           </button>
         </div>
       </div>
+
+      {/* ===================================================================== */}
+      {/* QUICK TOUR MODAL                                                      */}
+      {/* ===================================================================== */}
+      {showQuickTourModal &&
+        createPortal(
+          <div className="modal-backdrop" onClick={() => setShowQuickTourModal(false)}>
+            <div
+              className="modal-dialog"
+              onClick={(e) => e.stopPropagation()}
+              style={{ maxWidth: '480px', width: '100%', padding: '24px', borderRadius: '20px' }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+                <span
+                  style={{
+                    fontSize: '0.74rem',
+                    fontWeight: 800,
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.04em',
+                    padding: '4px 10px',
+                    borderRadius: '999px',
+                    background: 'rgba(124, 58, 237, 0.14)',
+                    color: '#7c3aed',
+                  }}
+                >
+                  {quickTourSteps[quickTourStep].badge}
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => setShowQuickTourModal(false)}
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <h3 style={{ margin: '0 0 8px', fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                {quickTourSteps[quickTourStep].title}
+              </h3>
+              <p style={{ margin: '0 0 22px', fontSize: '0.9rem', lineHeight: 1.6, color: 'var(--text-secondary)' }}>
+                {quickTourSteps[quickTourStep].desc}
+              </p>
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
+                <div style={{ display: 'flex', gap: '6px' }}>
+                  {quickTourSteps.map((_, idx) => (
+                    <span
+                      key={idx}
+                      style={{
+                        width: idx === quickTourStep ? '22px' : '8px',
+                        height: '8px',
+                        borderRadius: '999px',
+                        background: idx === quickTourStep ? '#7c3aed' : 'var(--border-medium)',
+                        transition: 'all 0.2s ease',
+                      }}
+                    />
+                  ))}
+                </div>
+
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  {quickTourStep > 0 && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => setQuickTourStep((s) => s - 1)}
+                    >
+                      Back
+                    </button>
+                  )}
+                  {quickTourStep < quickTourSteps.length - 1 ? (
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => setQuickTourStep((s) => s + 1)}
+                      style={{ background: 'linear-gradient(135deg, #7c3aed 0%, #9333ea 100%)', border: 'none' }}
+                    >
+                      Next
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => setShowQuickTourModal(false)}
+                      style={{ background: 'linear-gradient(135deg, #7c3aed 0%, #9333ea 100%)', border: 'none' }}
+                    >
+                      Start Creating
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
 
       {/* ========================================================================= */}
       {/* MODAL 1: Compact Social Feed Preview Modal (Zero Scroll) */}
