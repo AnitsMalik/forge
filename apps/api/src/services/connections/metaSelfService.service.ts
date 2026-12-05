@@ -930,6 +930,69 @@ export class MetaSelfService {
         });
       }
 
+      // Also ensure an Instagram row exists in social_connections so Connect Hub displays Instagram as CONNECTED immediately
+      const existingIgConn = await db('social_connections')
+        .where({ tenant_id: tenantId, brand_id: brandId, provider: 'instagram', provider_account_id: instagramAccountId })
+        .first();
+      const igConnId = existingIgConn?.id || crypto.randomUUID();
+      const igConnMetadata = {
+        ...igMetadata,
+        username: igUsername,
+        linkedFacebookPageId: pageId,
+        linkedFacebookPageName: pageRecord.name,
+        masterConnectionId: connectionId,
+        capabilities: {
+          access: true,
+          permissions: true,
+          publishing: true,
+          analytics: true,
+        },
+        verifiedAt: now.toISOString(),
+      };
+      if (!existingIgConn) {
+        await db('social_connections').insert({
+          id: igConnId,
+          tenant_id: tenantId,
+          brand_id: brandId,
+          provider: 'instagram',
+          provider_account_id: instagramAccountId,
+          account_name: `@${igUsername}`,
+          status: 'CONNECTED',
+          health_status: 'healthy',
+          provider_account_metadata: JSON.stringify(igConnMetadata),
+          scopes: JSON.stringify(['instagram_basic', 'instagram_content_publish']),
+          last_health_check_at: now,
+          last_error: null,
+          created_at: now,
+          updated_at: now,
+        });
+      }
+      const igConnCredRef = await credentialVaultService.storeCredentials(tenantId, igConnId, {
+        accessToken: decryptedPageToken,
+        tokenType: 'Bearer',
+        customFields: {
+          pageId,
+          pageName: pageRecord.name,
+          instagramAccountId,
+          igUsername,
+          scopes: ['instagram_basic', 'instagram_content_publish'],
+          verifiedAt: now.toISOString(),
+        },
+      });
+      await db('social_connections')
+        .where({ id: igConnId })
+        .update({
+          status: 'CONNECTED',
+          health_status: 'healthy',
+          account_name: `@${igUsername}`,
+          credential_reference: igConnCredRef,
+          provider_account_metadata: JSON.stringify(igConnMetadata),
+          scopes: JSON.stringify(['instagram_basic', 'instagram_content_publish']),
+          last_health_check_at: now,
+          last_error: null,
+          updated_at: now,
+        });
+
       igResult = {
         instagramAccountId,
         username: `@${igUsername}`,
