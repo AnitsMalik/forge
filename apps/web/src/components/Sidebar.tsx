@@ -71,7 +71,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const [newBrandName, setNewBrandName] = useState('');
   const [newBrandSlug, setNewBrandSlug] = useState('');
   const [newBrandSlugManual, setNewBrandSlugManual] = useState(false);
-  const [newBrandIndustry, setNewBrandIndustry] = useState('');
+  const [newBrandIndustry, setNewBrandIndustry] = useState('IT & Software Development');
+  const [newBrandWork, setNewBrandWork] = useState('');
   const [newBrandWebsite, setNewBrandWebsite] = useState('');
   const [newBrandTimezone, setNewBrandTimezone] = useState('Asia/Kolkata');
   const [isSubmittingBrand, setIsSubmittingBrand] = useState(false);
@@ -93,6 +94,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         name: newBrandName.trim(),
         slug: newBrandSlug.trim().toLowerCase(),
         industry: newBrandIndustry.trim() || undefined,
+        businessWork: newBrandWork.trim() || undefined,
         websiteUrl: newBrandWebsite.trim() || undefined,
         timezone: newBrandTimezone || 'Asia/Kolkata',
       });
@@ -105,7 +107,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
       setNewBrandName('');
       setNewBrandSlug('');
       setNewBrandSlugManual(false);
-      setNewBrandIndustry('');
+      setNewBrandIndustry('IT & Software Development');
+      setNewBrandWork('');
       setNewBrandWebsite('');
       showSidebarToast(`Brand "${created.name}" created and activated!`, 'success');
     } catch (err: any) {
@@ -1665,13 +1668,27 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </div>
 
               <div className="form-group" style={{ marginBottom: '14px' }}>
-                <label className="form-label" style={{ fontSize: '0.82rem' }}>Industry (Optional)</label>
+                <label className="form-label" style={{ fontSize: '0.82rem' }}>Industry / Category</label>
                 <input
                   type="text"
                   className="form-input"
-                  placeholder="e.g. Technology, Education, Agency"
+                  placeholder="e.g. IT & Software Development, Marketing Agency, E-commerce"
                   value={newBrandIndustry}
                   onChange={(e) => setNewBrandIndustry(e.target.value)}
+                />
+              </div>
+
+              <div className="form-group" style={{ marginBottom: '14px' }}>
+                <label className="form-label" style={{ fontSize: '0.82rem' }}>
+                  Agency / Business Work & Services <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(Guides AI posts)</span>
+                </label>
+                <textarea
+                  rows={3}
+                  className="form-input"
+                  placeholder="e.g. We provide IT services and develop all types of web, mobile, cloud, and enterprise software applications."
+                  value={newBrandWork}
+                  onChange={(e) => setNewBrandWork(e.target.value)}
+                  style={{ resize: 'vertical', minHeight: '68px' }}
                 />
               </div>
 

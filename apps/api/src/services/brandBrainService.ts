@@ -103,207 +103,349 @@ export class BrandBrainService {
       };
     }
 
-    // Auto-seed from existing brand & brand_kit
+    // Auto-seed from existing brand, tenant agencyWork, & brand_kit
     const brand = await db('brands').where({ id: brandId }).first();
     const brandKit = await db('brand_kits').where({ brand_id: brandId }).first();
+    const tenant = brand?.tenant_id
+      ? await db('tenants').where({ id: brand.tenant_id }).first()
+      : null;
+    const tenantSettings = this.parseJson<Record<string, any>>(tenant?.settings, {});
 
-    const brandName = brand ? brand.name : 'Luminary Glow Cosmetics';
-    const industry = brand?.industry || 'Beauty & Wellness';
-    const websiteUrl = brand?.website_url || 'https://luminaryglow.example.com';
+    const brandName = brand?.name || tenant?.name || 'Your Business';
+    const industry =
+      brand?.industry ||
+      tenantSettings?.agencyIndustry ||
+      'Business & Professional Services';
+    const agencyWork =
+      tenantSettings?.agencyWork ||
+      tenantSettings?.businessWork ||
+      '';
+    const websiteUrl = brand?.website_url || `https://${brand?.slug || 'company'}.com`;
 
+    return this.seedBrandBrainForBrand({
+      brandId,
+      brandName,
+      industry,
+      agencyWork,
+      websiteUrl,
+      brandKit,
+    });
+  }
+
+  /**
+   * Builds and inserts a domain-accurate Brand Brain based on the agency/brand's
+   * actual industry and work description (no hardcoded skincare fallbacks).
+   */
+  public static async seedBrandBrainForBrand(
+    params: {
+      brandId: string;
+      brandName: string;
+      industry?: string | null;
+      agencyWork?: string | null;
+      websiteUrl?: string | null;
+      brandKit?: any;
+    },
+    trx?: any
+  ): Promise<BrandBrain> {
+    const conn = trx || db;
+    const brandName = (params.brandName || 'Your Business').trim();
+    const industry = (params.industry || 'Business & Professional Services').trim();
+    const agencyWork = (params.agencyWork || '').trim();
+    const websiteUrl = params.websiteUrl || `https://${brandName.toLowerCase().replace(/[^a-z0-9]+/g, '') || 'company'}.com`;
+    const brandTag = `#${brandName.replace(/[^a-zA-Z0-9]/g, '') || 'Brand'}`;
+    const combinedSignal = `${brandName} ${industry} ${agencyWork}`.toLowerCase();
+
+    const isTechSoftware =
+      /\b(it|software|app|application|web|mobile|saas|cloud|dev|developer|development|tech|technology|erp|crm|ai|cyber|digital product|engineering|coding)\b/i.test(
+        combinedSignal
+      );
+    const isMarketingAgency =
+      /\b(marketing|advertising|branding|creative agency|seo|social media|pr|media agency|growth agency)\b/i.test(
+        combinedSignal
+      );
+    const isEcommerce =
+      /\b(ecommerce|e-commerce|retail|store|shop|fashion|apparel|product)\b/i.test(combinedSignal);
+    const isFinance =
+      /\b(finance|fintech|accounting|tax|wealth|banking|insurance|investment)\b/i.test(combinedSignal);
+    const isEducation =
+      /\b(education|edtech|school|academy|training|coaching|course|learning)\b/i.test(combinedSignal);
+    const isHealthcare =
+      /\b(health|medical|clinic|hospital|wellness|fitness|pharma|dental)\b/i.test(combinedSignal);
+    const isRealEstate =
+      /\b(real estate|property|architecture|construction|interior|housing)\b/i.test(combinedSignal);
+
+    const parsedServices: BrandBrainServiceOffering[] = agencyWork
+      ? agencyWork
+          .split(/[,;\n•]+|\band\b/i)
+          .map((s) => s.trim())
+          .filter((s) => s.length >= 4)
+          .slice(0, 6)
+          .map((item) => ({
+            id: crypto.randomUUID(),
+            name: item.length > 64 ? `${item.slice(0, 61)}...` : item,
+            description: `${brandName} delivers reliable ${item} tailored to client goals.`,
+            deliverables: ['Consultation & Strategy', 'End-to-End Delivery', 'Ongoing Support'],
+          }))
+      : [];
+
+    let defaultTagline = `${brandName} — ${industry} built for measurable client impact`;
+    let defaultDescription =
+      agencyWork ||
+      `${brandName} operates in ${industry}, helping clients achieve reliable results through expert services and dedicated execution.`;
+    let defaultUsps = [
+      `Tailored ${industry} solutions built around client goals`,
+      'Dedicated team delivering consistent quality and transparent communication',
+      'Scalable results backed by real-world expertise',
+    ];
+    let defaultAudience = 'Business leaders, decision-makers, and organizations seeking trusted partners';
+    let defaultValues = ['Client Success', 'Quality Execution', 'Transparency', 'Continuous Innovation'];
+    let defaultToneDescriptors = ['professional', 'confident', 'helpful', 'authentic'];
+    let defaultCtas = [
+      `Connect with ${brandName} to discuss your project`,
+      `Visit ${websiteUrl} to explore our services`,
+      'Send us a message for a free consultation',
+    ];
+    let defaultEmojis = ['🚀', '✨', '💡', '✅', '📈'];
+    let defaultTags = [brandTag, '#BusinessGrowth', '#Innovation', '#ClientSuccess'];
+    let defaultPillars: BrandBrainContentPillar[] = [
+      {
+        id: crypto.randomUUID(),
+        title: 'Services & Capabilities Spotlight',
+        description: `Showcasing how ${brandName} solves real client challenges.`,
+        weightPercentage: 40,
+        sampleTopics: [`How ${brandName} helps clients scale`, 'Inside our service delivery process'],
+      },
+      {
+        id: crypto.randomUUID(),
+        title: 'Industry Insights & Practical Tips',
+        description: `Actionable guidance and trends across ${industry}.`,
+        weightPercentage: 35,
+        sampleTopics: ['Top trends to watch this year', '3 common mistakes and how to avoid them'],
+      },
+      {
+        id: crypto.randomUUID(),
+        title: 'Client Wins & Behind the Scenes',
+        description: 'Project highlights, team expertise, and client outcomes.',
+        weightPercentage: 25,
+        sampleTopics: ['Recent client transformation', 'Meet the team behind the work'],
+      },
+    ];
+
+    if (isTechSoftware) {
+      defaultTagline = `${brandName} — End-to-End IT Services & Custom Software Application Development`;
+      defaultDescription =
+        agencyWork ||
+        `${brandName} is an IT and software development company providing comprehensive IT services and custom development for web, mobile, cloud, SaaS, and enterprise software applications.`;
+      defaultUsps = [
+        'Full-cycle custom software application development (Web, Mobile, Cloud & Enterprise)',
+        'Scalable architecture, clean engineering, and security-first delivery',
+        'Dedicated IT services, API integration, and long-term technical support',
+        'Agile delivery built around measurable business ROI',
+      ];
+      defaultAudience =
+        'Startups, SMEs, and enterprise leaders seeking reliable IT services and custom software application development';
+      defaultValues = ['Engineering Excellence', 'Scalable Architecture', 'On-Time Delivery', 'Client-First Innovation'];
+      defaultToneDescriptors = ['innovative', 'authoritative', 'solution-oriented', 'clear'];
+      defaultCtas = [
+        `Book a free technical consultation with ${brandName}`,
+        `Let's build your next web, mobile, or enterprise app — message us today`,
+        `Explore our IT & software development services at ${websiteUrl}`,
+      ];
+      defaultEmojis = ['💻', '🚀', '⚡', '🛠️', '☁️'];
+      defaultTags = [brandTag, '#SoftwareDevelopment', '#ITServices', '#AppDevelopment', '#TechSolutions'];
+      defaultPillars = [
+        {
+          id: crypto.randomUUID(),
+          title: 'Custom Software & App Development',
+          description: 'Web apps, mobile apps (iOS/Android), SaaS platforms, ERP/CRM, and enterprise systems.',
+          weightPercentage: 40,
+          sampleTopics: ['Custom web & mobile app architecture', 'Modernizing legacy business software'],
+        },
+        {
+          id: crypto.randomUUID(),
+          title: 'IT Services, Cloud & Automation',
+          description: 'Cloud migration, API integrations, DevOps, cybersecurity, and managed IT support.',
+          weightPercentage: 30,
+          sampleTopics: ['How automation saves 20+ hours/week', 'Cloud scalability best practices'],
+        },
+        {
+          id: crypto.randomUUID(),
+          title: 'Case Studies & Engineering Insights',
+          description: 'Client project breakthroughs, tech stack tips, and software ROI lessons.',
+          weightPercentage: 30,
+          sampleTopics: ['How custom software accelerates growth', 'Key checklist before building your app'],
+        },
+      ];
+    } else if (isMarketingAgency) {
+      defaultTagline = `${brandName} — Strategic Marketing & Creative Growth Agency`;
+      defaultUsps = [
+        'Data-backed marketing campaigns focused on measurable ROI',
+        'Full-funnel creative, social media, SEO, and paid acquisition',
+        'Transparent reporting and agile campaign optimization',
+      ];
+      defaultEmojis = ['📣', '🚀', '🎯', '✨', '📊'];
+      defaultTags = [brandTag, '#DigitalMarketing', '#BrandGrowth', '#MarketingAgency', '#Strategy'];
+      defaultCtas = [
+        `Book a strategy call with ${brandName}`,
+        `Ready to scale your brand? DM us today`,
+        `See our client work at ${websiteUrl}`,
+      ];
+    } else if (isEcommerce) {
+      defaultTags = [brandTag, '#OnlineShopping', '#NewArrivals', '#ShopNow', '#CustomerFavorite'];
+      defaultEmojis = ['🛍️', '✨', '🔥', '📦', '⭐'];
+    } else if (isFinance) {
+      defaultTags = [brandTag, '#FinancialPlanning', '#Fintech', '#BusinessFinance', '#WealthStrategy'];
+      defaultEmojis = ['📊', '💼', '✅', '📈', '🛡️'];
+    } else if (isEducation) {
+      defaultTags = [brandTag, '#Learning', '#Education', '#SkillGrowth', '#CareerSuccess'];
+      defaultEmojis = ['🎓', '📚', '💡', '🚀', '✨'];
+    } else if (isHealthcare) {
+      defaultTags = [brandTag, '#Healthcare', '#Wellness', '#PatientCare', '#HealthyLiving'];
+      defaultEmojis = ['💙', '🩺', '✨', '🌿', '✅'];
+    } else if (isRealEstate) {
+      defaultTags = [brandTag, '#RealEstate', '#Property', '#DreamHome', '#Architecture'];
+      defaultEmojis = ['🏡', '🔑', '✨', '📍', '🏢'];
+    }
+
+    const brandKit = params.brandKit;
     const kitColors = brandKit
       ? this.parseJson(brandKit.primary_colors, {
-          primary: '#E11D48',
-          secondary: '#FB7185',
-          accent: '#FBBF24',
-          background: '#FFF1F2',
-          text: '#1E293B',
+          primary: '#7C3AED',
+          secondary: '#2563EB',
+          accent: '#10B981',
+          background: '#0F172A',
+          text: '#F8FAFC',
         })
       : {
-          primary: '#E11D48',
-          secondary: '#FB7185',
-          accent: '#FBBF24',
-          background: '#FFF1F2',
-          text: '#1E293B',
+          primary: '#7C3AED',
+          secondary: '#2563EB',
+          accent: '#10B981',
+          background: '#0F172A',
+          text: '#F8FAFC',
         };
 
     const kitFonts = brandKit
-      ? this.parseJson(brandKit.fonts, { heading: 'Playfair Display', body: 'Plus Jakarta Sans' })
-      : { heading: 'Playfair Display', body: 'Plus Jakarta Sans' };
+      ? this.parseJson(brandKit.fonts, { heading: 'Outfit', body: 'Plus Jakarta Sans' })
+      : { heading: 'Outfit', body: 'Plus Jakarta Sans' };
 
     const kitTone = brandKit
       ? this.parseJson(brandKit.tone_of_voice, {
-          formality: 'approachable',
-          descriptors: ['radiant', 'empowering', 'clinical', 'authentic'],
+          formality: 'professional',
+          descriptors: defaultToneDescriptors,
         })
-      : { formality: 'approachable', descriptors: ['radiant', 'empowering', 'clinical', 'authentic'] };
+      : { formality: 'professional', descriptors: defaultToneDescriptors };
 
-    const kitHashtags = brandKit
-      ? this.parseJson<string[]>(brandKit.hashtags_default, ['#LuminaryGlow', '#CleanBeauty', '#RadiantSkin'])
-      : ['#LuminaryGlow', '#CleanBeauty', '#RadiantSkin'];
+    const kitHashtagsRaw = brandKit ? this.parseJson<string[]>(brandKit.hashtags_default, []) : [];
+    const kitHashtags =
+      Array.isArray(kitHashtagsRaw) && kitHashtagsRaw.length > 0 ? kitHashtagsRaw : defaultTags;
 
-    const kitTaboos = brandKit
-      ? this.parseJson<string[]>(brandKit.taboo_words, ['cheap', 'miracle cure', 'instant fix', 'toxic'])
-      : ['cheap', 'miracle cure', 'instant fix', 'toxic'];
+    const kitTaboosRaw = brandKit ? this.parseJson<string[]>(brandKit.taboo_words, []) : [];
+    const kitTaboos = Array.isArray(kitTaboosRaw) ? kitTaboosRaw : [];
 
     const defaultBrain: BrandBrain = {
       id: crypto.randomUUID(),
-      brandId,
+      brandId: params.brandId,
       businessProfile: {
         name: brandName,
-        tagline: 'Evidence-backed botanical skincare engineered for lasting cellular radiance',
-        description: `${brandName} develops clinical-grade, botanically infused skincare solutions designed to nourish and revitalize the skin barrier without synthetic irritants.`,
+        tagline: defaultTagline,
+        description: defaultDescription,
         industry,
-        mission: 'To deliver transparent, clinically verified skincare that empowers individuals to embrace their natural radiance.',
+        mission: `To empower clients with dependable ${industry} solutions that drive real growth.`,
         websiteUrl,
       },
-      products: [
-        {
-          id: crypto.randomUUID(),
-          name: 'Radiance Renewal 15% Vitamin C Serum',
-          category: 'Serums & Treatments',
-          description: 'Stabilized L-Ascorbic Acid infused with botanical hyaluronic acid and ferulic complex.',
-          price: '$48.00',
-        },
-        {
-          id: crypto.randomUUID(),
-          name: 'Ceramide Barrier Hydration Crème',
-          category: 'Moisturizers',
-          description: 'Tri-ceramide multi-lipid moisture barrier replenishment for 72-hour sustained hydration.',
-          price: '$42.00',
-        },
-      ],
-      services: [
-        {
-          id: crypto.randomUUID(),
-          name: 'Virtual Skincare Consultation',
-          description: '1-on-1 personalized skin analysis and routine design with certified aesthetic specialists.',
-          deliverables: ['Digital skin diagnosis', 'Custom AM/PM regimen', 'Ingredient safety guide'],
-        },
-      ],
-      usps: [
-        '100% Dermatologist Tested & Hypoallergenic',
-        'Clinical 15% Active Vitamin C Formula with 72h stability',
-        'Zero Synthetic Fragrances, Parabens, or Phthalates',
-        'Sustainably sourced botanical active ingredients',
-      ],
+      products: [],
+      services:
+        parsedServices.length > 0
+          ? parsedServices
+          : [
+              {
+                id: crypto.randomUUID(),
+                name: isTechSoftware ? 'Custom Software & IT Services' : `${industry} Services`,
+                description: defaultDescription,
+                deliverables: isTechSoftware
+                  ? ['Web & Mobile Applications', 'Enterprise Software & APIs', 'Cloud & IT Support']
+                  : ['Strategy & Discovery', 'Full Execution', 'Ongoing Optimization'],
+              },
+            ],
+      usps: defaultUsps,
       targetAudience: {
-        primary: 'Discerning skincare enthusiasts aged 24-48 seeking clean, science-backed efficacy',
-        demographics: ['Women & men 24-48', 'Urban professionals', 'Health & wellness conscious'],
-        icpDescription:
-          'Consumers experiencing skin dullness, texture irregularities, or dehydration who demand ingredient transparency and clinical proof.',
+        primary: defaultAudience,
+        demographics: ['Business Owners', 'Founders & Executives', 'Operations & Tech Leaders'],
+        icpDescription: defaultAudience,
       },
-      painPoints: [
-        'Dull, uneven skin tone caused by environmental stressors and oxidative damage',
-        'Ineffective skincare products packed with artificial fillers and harsh chemicals',
-        'Confusion over complicated multi-step beauty routines with conflicting active ingredients',
-      ],
-      brandValues: [
-        'Clinical Integrity & Verification',
-        'Clean & Conscious Botanical Formulation',
-        'Radical Ingredient Transparency',
-        'Cruelty-Free & Sustainable Packaging',
-      ],
+      painPoints: isTechSoftware
+        ? [
+            'Outdated manual workflows and legacy systems slowing down operations',
+            'Difficulty finding a reliable software engineering partner that delivers on time',
+            'Disconnected apps and lack of scalable cloud/mobile software solutions',
+          ]
+        : [
+            'Inconsistent quality and slow turnaround from generic vendors',
+            'Difficulty scaling operations efficiently without sacrificing standards',
+            'Lack of a proactive partner focused on measurable outcomes',
+          ],
+      brandValues: defaultValues,
       tone: {
-        formality: (kitTone.formality as any) || 'approachable',
-        descriptors: kitTone.descriptors || ['radiant', 'empowering', 'clinical', 'authentic'],
-        personalityTraits: ['Knowledgeable', 'Empowering', 'Reassuring', 'Sophisticated'],
+        formality: (kitTone.formality as any) || 'professional',
+        descriptors:
+          Array.isArray(kitTone.descriptors) && kitTone.descriptors.length > 0
+            ? kitTone.descriptors
+            : defaultToneDescriptors,
+        personalityTraits: ['Reliable', 'Expert', 'Solution-Driven', 'Approachable'],
       },
       writingStyle: {
-        guidelines:
-          'Use confident, uplifting, and scientifically grounded prose. Emphasize visible transformation and botanical purity without making exaggerated medical claims.',
+        guidelines: `Write clear, authoritative, value-first social content grounded in ${brandName}'s real ${industry} work and client outcomes.`,
         sentenceStructure: 'balanced',
         vocabularyLevel: 'accessible',
         pointOfView: 'first_person_plural',
       },
-      languages: ['English (US)', 'Spanish (Latin America)'],
-      ctaPreferences: [
-        'Discover your natural radiance at the link in bio',
-        'Shop the clinical formulation online today',
-        'Book your complimentary consultation with our skincare specialists',
-        'Tag us in your 14-day transformation with #LuminaryGlow',
-      ],
+      languages: ['English (US)'],
+      ctaPreferences: defaultCtas,
       emojiPreferences: {
         usage: 'moderate',
-        signatureEmojis: ['✨', '🌱', '💧', '💫', '🤍'],
-        rules: 'Use 2-4 elegant emojis per caption. Place them as bullet separators or closing accents.',
+        signatureEmojis: defaultEmojis,
+        rules: 'Use 2-4 relevant emojis cleanly to structure hooks and key points.',
       },
       hashtagPreferences: {
-        brandTag: `#${brandName.replace(/\s+/g, '')}`,
+        brandTag,
         defaultTags: kitHashtags,
-        bannedTags: ['#cure', '#miracle', '#quickfix', '#cheapbeauty'],
+        bannedTags: [],
         maxCount: 5,
       },
-      topicsToAvoid: [
-        ...kitTaboos,
-        'cheap',
-        'miracle cure',
-        'instant fix',
-        'toxic',
-        'Unverified medical claims',
-        'Competitor brand bashing',
-        'Harsh chemical peels',
-      ],
+      topicsToAvoid: [...kitTaboos, 'Competitor bashing', 'Unverified exaggerated claims'],
       visualIdentity: {
         colors: kitColors,
         fonts: kitFonts,
-        logoUrls: {
-          primary: '/logo.svg',
-          icon: '/logo.svg',
-        },
+        logoUrls: {},
       },
-      contentPillars: [
-        {
-          id: crypto.randomUUID(),
-          title: 'Science of Radiance (Clinical Education)',
-          description: 'Breakdowns of active ingredients (Vitamin C, Hyaluronic, Ceramides) and skin physiology.',
-          weightPercentage: 35,
-          sampleTopics: [
-            'How Vitamin C combats oxidative stress',
-            '3 skincare myths dermatologist debunked',
-            'Understanding your skin barrier lipid matrix',
-          ],
-        },
-        {
-          id: crypto.randomUUID(),
-          title: 'Product Spotlight & Regimen Guides',
-          description: 'Feature demonstrations, texture reveals, and optimal layering instructions.',
-          weightPercentage: 30,
-          sampleTopics: [
-            'AM vs PM application guide for optimal absorption',
-            'Inside our botanical stabilization lab',
-            'Ingredient spotlight: Botanical Squalane',
-          ],
-        },
-        {
-          id: crypto.randomUUID(),
-          title: 'Community Proof & Real Transformations',
-          description: 'Real user reviews, 14-day trials, dermatologist testimonials, and UGC highlights.',
-          weightPercentage: 20,
-          sampleTopics: [
-            '14-Day before & after participant clinical study',
-            'Dermatologist reaction to our clinical trials',
-            'Community spotlight: How Sarah transformed her glow',
-          ],
-        },
-        {
-          id: crypto.randomUUID(),
-          title: 'Conscious Beauty & Behind the Scenes',
-          description: 'Sustainable sourcing, ethical packaging, lab formulation notes, and brand values.',
-          weightPercentage: 15,
-          sampleTopics: [
-            'Why 100% recyclable glass protects active vitamin C',
-            'Meet our formulation scientists in California',
-            'Our commitment to cruelty-free certification',
-          ],
-        },
-      ],
+      contentPillars: defaultPillars,
     };
 
-    // Save newly initialized brain to database
-    await db('brand_brains').insert({
+    const existing = await conn('brand_brains').where({ brand_id: params.brandId }).first();
+    if (existing) {
+      await conn('brand_brains')
+        .where({ brand_id: params.brandId })
+        .update({
+          business_profile: JSON.stringify(defaultBrain.businessProfile),
+          services: JSON.stringify(defaultBrain.services),
+          usps: JSON.stringify(defaultBrain.usps),
+          target_audience: JSON.stringify(defaultBrain.targetAudience),
+          pain_points: JSON.stringify(defaultBrain.painPoints),
+          brand_values: JSON.stringify(defaultBrain.brandValues),
+          tone: JSON.stringify(defaultBrain.tone),
+          writing_style: JSON.stringify(defaultBrain.writingStyle),
+          cta_preferences: JSON.stringify(defaultBrain.ctaPreferences),
+          emoji_preferences: JSON.stringify(defaultBrain.emojiPreferences),
+          hashtag_preferences: JSON.stringify(defaultBrain.hashtagPreferences),
+          content_pillars: JSON.stringify(defaultBrain.contentPillars),
+          updated_at: new Date(),
+        });
+      return { ...defaultBrain, id: existing.id };
+    }
+
+    await conn('brand_brains').insert({
       id: defaultBrain.id,
-      brand_id: brandId,
+      brand_id: params.brandId,
       business_profile: JSON.stringify(defaultBrain.businessProfile),
       products: JSON.stringify(defaultBrain.products),
       services: JSON.stringify(defaultBrain.services),

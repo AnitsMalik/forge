@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import { db } from '../db/connection.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { CreateBrandSchema, UpdateBrandKitSchema } from '@socialforge/shared';
+import { BrandBrainService } from '../services/brandBrainService.js';
 
 export async function listBrands(req: Request, res: Response, next: NextFunction) {
   try {
@@ -108,6 +109,18 @@ export async function createBrand(req: Request, res: Response, next: NextFunctio
         hashtags_default: JSON.stringify([]),
         taboo_words: JSON.stringify([]),
       });
+
+      // Seed Brand Brain with the agency/brand's real industry & work description
+      await BrandBrainService.seedBrandBrainForBrand(
+        {
+          brandId,
+          brandName: validated.name,
+          industry: validated.industry || null,
+          agencyWork: validated.businessWork || null,
+          websiteUrl: validated.websiteUrl || null,
+        },
+        trx
+      );
     });
 
     const brand = await db('brands').where({ id: brandId }).first();

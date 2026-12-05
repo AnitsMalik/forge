@@ -623,6 +623,8 @@ class ApiClient {
       password: string;
       agencyName: string;
       agencySlug: string;
+      agencyIndustry?: string;
+      agencyWork?: string;
     }) =>
       this.request<{
         success: boolean;
@@ -638,6 +640,8 @@ class ApiClient {
       fullName: string;
       agencyName: string;
       agencySlug: string;
+      agencyIndustry?: string;
+      agencyWork?: string;
     }) =>
       this.request<{ user: any; tenant: any; tokens: { accessToken: string; refreshToken: string } }>(
         '/auth/register',
@@ -686,7 +690,7 @@ class ApiClient {
   brands = {
     list: () => this.request<any[]>('/brands'),
     get: (brandId: string) => this.request<any>(`/brands/${brandId}`),
-    create: (payload: { name: string; slug: string; industry?: string; websiteUrl?: string; timezone?: string }) =>
+    create: (payload: { name: string; slug: string; industry?: string; businessWork?: string; websiteUrl?: string; timezone?: string }) =>
       this.request<any>('/brands', {
         method: 'POST',
         body: JSON.stringify(payload),
@@ -1854,7 +1858,7 @@ class ApiClient {
         }>;
       }>('/workspaces'),
 
-    create: (payload: { name: string; slug?: string }) =>
+    create: (payload: { name: string; slug?: string; agencyIndustry?: string; agencyWork?: string }) =>
       this.request<{
         id: string;
         name: string;

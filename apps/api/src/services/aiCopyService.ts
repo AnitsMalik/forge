@@ -32,13 +32,15 @@ export class AiCopyService {
 
     // Topic detection
     let topic = 'general';
-    if (lower.includes('skin') || lower.includes('serum') || lower.includes('glow') || lower.includes('beauty') || lower.includes('cream')) {
+    if (/\b(it|software|saas|app|application|web|mobile|api|cloud|erp|crm|ai|dev|coding|tech|cyber|automation)\b/i.test(lower)) {
+      topic = 'tech_software';
+    } else if (/\b(marketing|seo|social media|brand|campaign|ads|growth|agency|content)\b/i.test(lower)) {
+      topic = 'marketing';
+    } else if (/\b(skin|serum|glow|beauty|cream|cosmetic)\b/i.test(lower)) {
       topic = 'skincare';
-    } else if (lower.includes('software') || lower.includes('saas') || lower.includes('ai') || lower.includes('api') || lower.includes('cloud')) {
-      topic = 'tech_saas';
-    } else if (lower.includes('health') || lower.includes('wellness') || lower.includes('fitness') || lower.includes('nutrition')) {
+    } else if (/\b(health|wellness|fitness|nutrition|clinic|medical)\b/i.test(lower)) {
       topic = 'wellness';
-    } else if (lower.includes('finance') || lower.includes('invest') || lower.includes('money') || lower.includes('crypto')) {
+    } else if (/\b(finance|invest|money|crypto|tax|accounting|fintech)\b/i.test(lower)) {
       topic = 'finance';
     }
 
@@ -51,7 +53,7 @@ export class AiCopyService {
       cleanText,
       topic,
       metric: metricStr,
-      promoCode: promoMatch ? promoMatch[1] : 'GLOW20',
+      promoCode: promoMatch ? promoMatch[1] : 'LAUNCH20',
     };
   }
 
@@ -90,8 +92,129 @@ export class AiCopyService {
   }
 
   /**
-   * Generates tailored copy across 4 social channels with brand voice compliance
-   * Powered by the centralized Brand Brain!
+   * Builds rich, domain-aware agency context from Brand + Brand Brain + Brand Kit
+   * (zero hardcoded skincare defaults).
+   */
+  private static buildAgencyContext(
+    brand: { name: string; slug: string; industry?: string },
+    brandKit?: any,
+    brandBrain?: BrandBrain
+  ) {
+    const brandName = brand.name || 'Our Agency';
+    const brandTag = `#${brandName.replace(/[^a-zA-Z0-9]/g, '') || 'Brand'}`;
+    const industry = (brandBrain?.businessProfile?.industry || brand.industry || 'Business Services').trim();
+    const agencyWork = (brandBrain?.businessProfile?.description || '').trim();
+    const websiteUrl =
+      brandBrain?.businessProfile?.websiteUrl || `https://${brand.slug || 'company'}.com`;
+    const serviceNames = (brandBrain?.services || [])
+      .map((s) => s?.name)
+      .filter((n): n is string => Boolean(n && n.trim()));
+
+    const signal = `${brandName} ${industry} ${agencyWork} ${serviceNames.join(' ')}`.toLowerCase();
+    const isTechSoftware =
+      /\b(it|software|app|application|web|mobile|saas|cloud|dev|developer|development|tech|technology|erp|crm|ai|cyber|engineering|digital product)\b/i.test(
+        signal
+      );
+    const isMarketing =
+      /\b(marketing|advertising|branding|creative agency|seo|social media|pr|growth agency)\b/i.test(signal);
+
+    // Filter out any legacy skincare placeholder strings if an older record still had them
+    const isLegacySkincareText = (s: string) =>
+      /luminary|dermatologist|vitamin c|ceramide|cleanbeauty|radiantskin|botanical skincare|skin barrier/i.test(s);
+
+    const rawUsps = (brandBrain?.usps || []).filter((u) => u && (!isLegacySkincareText(u) || /skin|beauty|cosmetic/i.test(industry)));
+    const usps =
+      rawUsps.length > 0
+        ? rawUsps
+        : isTechSoftware
+          ? [
+              'Custom web, mobile, cloud & enterprise software applications tailored to your business',
+              'End-to-end IT services, system integrations, and scalable engineering architecture',
+              'Agile delivery, high security standards, and dedicated post-launch support',
+            ]
+          : isMarketing
+            ? [
+                'Full-funnel creative strategy and high-converting digital campaigns',
+                'Data-driven execution built around measurable client ROI',
+                'Dedicated agency partnership with transparent reporting',
+              ]
+            : [
+                `Specialized ${industry} expertise tailored to client objectives`,
+                'Reliable end-to-end delivery with clear communication',
+                'Built for long-term scalability and measurable impact',
+              ];
+
+    const rawCtas = (brandBrain?.ctaPreferences || []).filter(
+      (c) => c && (!isLegacySkincareText(c) || /skin|beauty|cosmetic/i.test(industry))
+    );
+    const ctaPreferences =
+      rawCtas.length > 0
+        ? rawCtas
+        : isTechSoftware
+          ? [
+              `Book a free technical consultation with ${brandName} today`,
+              `Need a custom web, mobile, or enterprise software app? DM us or visit ${websiteUrl}`,
+              `Explore our IT services and software portfolio at ${websiteUrl}`,
+            ]
+          : [
+              `Connect with ${brandName} to discuss your project`,
+              `Learn more about our work at ${websiteUrl}`,
+              'Send us a message to schedule a quick discovery call',
+            ];
+
+    const rawTags = brandBrain?.hashtagPreferences?.defaultTags?.length
+      ? [brandBrain.hashtagPreferences.brandTag, ...brandBrain.hashtagPreferences.defaultTags].filter(Boolean)
+      : brandKit?.hashtags_default
+        ? typeof brandKit.hashtags_default === 'string'
+          ? JSON.parse(brandKit.hashtags_default)
+          : brandKit.hashtags_default
+        : [];
+    const cleanTags = (Array.isArray(rawTags) ? rawTags : []).filter(
+      (t: string) => t && (!isLegacySkincareText(t) || /skin|beauty|cosmetic/i.test(industry))
+    );
+    const defaultHashtags: string[] =
+      cleanTags.length > 0
+        ? Array.from(new Set([brandTag, ...cleanTags])).slice(0, 6)
+        : isTechSoftware
+          ? [brandTag, '#SoftwareDevelopment', '#ITServices', '#AppDevelopment', '#TechSolutions']
+          : isMarketing
+            ? [brandTag, '#DigitalMarketing', '#AgencyLife', '#BrandGrowth', '#Strategy']
+            : [brandTag, '#BusinessGrowth', '#Innovation', '#ClientSuccess', '#Solutions'];
+
+    const signatureEmojis =
+      brandBrain?.emojiPreferences?.signatureEmojis?.length &&
+      !(brandBrain.emojiPreferences.signatureEmojis.includes('💧') && isTechSoftware)
+        ? brandBrain.emojiPreferences.signatureEmojis
+        : isTechSoftware
+          ? ['💻', '🚀', '⚡', '🛠️', '☁️']
+          : ['🚀', '✨', '💡', '✅', '📈'];
+
+    const rawDisclaimer = (brandKit?.disclaimers || '').trim();
+    const brandDisclaimer =
+      rawDisclaimer && (!isLegacySkincareText(rawDisclaimer) || /skin|beauty|cosmetic/i.test(industry))
+        ? rawDisclaimer
+        : '';
+
+    return {
+      brandName,
+      brandTag,
+      industry,
+      agencyWork,
+      websiteUrl,
+      serviceNames,
+      isTechSoftware,
+      isMarketing,
+      usps,
+      ctaPreferences,
+      defaultHashtags,
+      signatureEmojis,
+      brandDisclaimer,
+    };
+  }
+
+  /**
+   * Generates tailored copy across all 7 social channels grounded in the agency's
+   * real work profile (Brand Brain) and the user's prompt.
    */
   public static generateMultiPlatformCopy(
     request: AiCopyRequest,
@@ -106,57 +229,47 @@ export class AiCopyService {
   ): AiCopyResponse {
     const { cleanText, topic, metric, promoCode } = this.extractCoreEntities(request.prompt);
     const style = request.style || 'promotional_launch';
+    const agency = this.buildAgencyContext(brand, brandKit, brandBrain);
 
-    // Parse brand configurations prioritized from Brand Brain
-    const toneDescriptors: string[] = brandBrain?.tone?.descriptors
+    const toneDescriptors: string[] = brandBrain?.tone?.descriptors?.length
       ? brandBrain.tone.descriptors
       : brandKit?.tone_of_voice
-      ? typeof brandKit.tone_of_voice === 'string'
-        ? JSON.parse(brandKit.tone_of_voice).descriptors || []
-        : brandKit.tone_of_voice.descriptors || []
-      : ['radiant', 'empowering', 'clinical', 'authentic'];
+        ? typeof brandKit.tone_of_voice === 'string'
+          ? JSON.parse(brandKit.tone_of_voice).descriptors || ['professional', 'innovative', 'clear']
+          : brandKit.tone_of_voice.descriptors || ['professional', 'innovative', 'clear']
+        : ['professional', 'innovative', 'solution-oriented', 'authentic'];
 
-    const tabooWords: string[] = brandBrain?.topicsToAvoid
+    const tabooWords: string[] = brandBrain?.topicsToAvoid?.length
       ? brandBrain.topicsToAvoid
       : brandKit?.taboo_words
-      ? typeof brandKit.taboo_words === 'string'
-        ? JSON.parse(brandKit.taboo_words)
-        : brandKit.taboo_words
-      : ['cheap', 'miracle cure', 'instant fix', 'toxic'];
+        ? typeof brandKit.taboo_words === 'string'
+          ? JSON.parse(brandKit.taboo_words)
+          : brandKit.taboo_words
+        : [];
 
-    const defaultHashtags: string[] = brandBrain?.hashtagPreferences?.defaultTags
-      ? [brandBrain.hashtagPreferences.brandTag, ...brandBrain.hashtagPreferences.defaultTags].filter(Boolean)
-      : brandKit?.hashtags_default
-      ? typeof brandKit.hashtags_default === 'string'
-        ? JSON.parse(brandKit.hashtags_default)
-        : brandKit.hashtags_default
-      : [`#${brand.name.replace(/\s+/g, '')}`, '#CleanBeauty', '#RadiantSkin'];
-
-    const brandDisclaimer =
-      brandKit?.disclaimers || 'Dermatologist tested. Individual results may vary.';
-
-    // Check brand safety on raw prompt against Brand Brain taboo words
     const { detectedWords, scrubbedWords } = this.scrubTabooWords(cleanText, tabooWords);
 
-    // Context package containing full Brand Brain guidance
     const contextPackage = {
       prompt: cleanText,
-      topic,
+      topic: agency.isTechSoftware && topic === 'general' ? 'it_software' : topic,
       metric,
       promoCode,
       style,
       brand,
+      agency,
       toneDescriptors,
-      defaultHashtags,
-      brandDisclaimer,
+      defaultHashtags: agency.defaultHashtags,
+      brandDisclaimer: agency.brandDisclaimer,
       brandBrain,
-      usps: brandBrain?.usps || [],
-      ctaPreferences: brandBrain?.ctaPreferences || [],
-      emojiPreferences: brandBrain?.emojiPreferences,
+      usps: agency.usps,
+      ctaPreferences: agency.ctaPreferences,
+      emojiPreferences: {
+        ...(brandBrain?.emojiPreferences || { usage: 'moderate' }),
+        signatureEmojis: agency.signatureEmojis,
+      },
       writingStyle: brandBrain?.writingStyle,
     };
 
-    // Build platform-specific variants using Brand Brain
     const instagramVariant = this.createInstagramCopy(contextPackage);
     const twitterVariant = this.createTwitterCopy(contextPackage);
     const linkedinVariant = this.createLinkedinCopy(contextPackage);
@@ -165,11 +278,16 @@ export class AiCopyService {
     const youtubeVariant = this.createYoutubeCopy(contextPackage);
     const pinterestVariant = this.createPinterestCopy(contextPackage);
 
-    // Auto-generate suggested title
-    const suggestedTitle = `${brand.name} • ${topic.toUpperCase()} ${style === 'promotional_launch' ? 'Launch Promo' : 'Campaign'}`;
+    const styleLabelMap: Record<string, string> = {
+      promotional_launch: 'Launch Spotlight',
+      thought_leadership: 'Authority Insight',
+      educational_tips: 'Tips & Guide',
+      viral_hook: 'Engagement Post',
+    };
+    const suggestedTitle = `${brand.name} • ${styleLabelMap[style] || 'Campaign'}`;
 
     return {
-      topic,
+      topic: contextPackage.topic,
       style,
       suggestedTitle,
       brandCompliance: {
@@ -177,7 +295,7 @@ export class AiCopyService {
         tabooWordsDetected: detectedWords,
         tabooWordsScrubbed: scrubbedWords,
         brandToneMatched: toneDescriptors.slice(0, 3),
-        disclaimerAppended: true,
+        disclaimerAppended: Boolean(agency.brandDisclaimer),
       },
       variants: {
         instagram: instagramVariant,
@@ -193,22 +311,38 @@ export class AiCopyService {
 
   // FACEBOOK COPYWRITER
   private static createFacebookCopy(ctx: any): PlatformCopyVariant {
-    const link = `https://${ctx.brand.slug || 'brand'}.com`;
-    const signatureEmoji = ctx.emojiPreferences?.signatureEmojis?.[0] || '✨';
-    const hook = `Exciting news from ${ctx.brand.name} ${signatureEmoji}`;
+    const { agency } = ctx;
+    const e1 = agency.signatureEmojis[0] || '🚀';
+    const e2 = agency.signatureEmojis[1] || '✨';
 
-    const bodyPoints = ctx.usps && ctx.usps.length > 0
-      ? ctx.usps.slice(0, 3).map((u: string) => `• ${u}`)
-      : ['• Proven efficacy and verifiable results', '• Built for modern daily lifestyles', '• Backed by community trust'];
+    let hook = `${e1} Exciting update from ${agency.brandName}!`;
+    if (ctx.style === 'thought_leadership') {
+      hook = `${e2} Industry perspective from ${agency.brandName}: Building solutions that last.`;
+    } else if (ctx.style === 'educational_tips') {
+      hook = `💡 3 practical tips from ${agency.brandName} to help you scale smarter:`;
+    } else if (ctx.style === 'viral_hook') {
+      hook = `⚡ Quick question for founders & business leaders: Is your current setup holding back growth?`;
+    }
 
-    const cta = ctx.ctaPreferences?.[0] || `Explore the complete story and details here: ${link}`;
-    const hashtags = [
-      ctx.defaultHashtags[0] || `#${ctx.brand.name.replace(/\s+/g, '')}`,
-      '#Innovation',
-      '#Community',
-    ];
+    const workContextLine = agency.agencyWork
+      ? `At ${agency.brandName}, we specialize in ${agency.industry} — ${agency.agencyWork}`
+      : '';
 
-    const content = `${hook}\n\n${ctx.prompt}\n\nWhat makes this unique:\n${bodyPoints.join('\n')}\n\n👉 ${cta}\n\n${ctx.brandDisclaimer}\n\n${hashtags.join(' ')}`;
+    const bodyPoints = ctx.usps.slice(0, 3).map((u: string) => `✅ ${u}`);
+    const cta = ctx.ctaPreferences[0] || `Explore how we can help at ${agency.websiteUrl}`;
+    const hashtags = agency.defaultHashtags.slice(0, 4);
+    const disclaimerBlock = ctx.brandDisclaimer ? `\n\n${ctx.brandDisclaimer}` : '';
+
+    const content = [
+      hook,
+      ctx.prompt,
+      workContextLine,
+      `What we deliver:\n${bodyPoints.join('\n')}`,
+      `👉 ${cta}`,
+      `${hashtags.join(' ')}${disclaimerBlock}`,
+    ]
+      .filter(Boolean)
+      .join('\n\n');
 
     return {
       platform: 'facebook',
@@ -223,46 +357,34 @@ export class AiCopyService {
 
   // INSTAGRAM COPYWRITER
   private static createInstagramCopy(ctx: any): PlatformCopyVariant {
-    const signatureEmoji = ctx.emojiPreferences?.signatureEmojis?.[0] || '✨';
-    const secondaryEmoji = ctx.emojiPreferences?.signatureEmojis?.[1] || '🌿';
+    const { agency } = ctx;
+    const e1 = agency.signatureEmojis[0] || '🚀';
+    const e2 = agency.signatureEmojis[1] || '✨';
 
-    let hook = `YOUR NEXT LEVEL STARTS TODAY ${signatureEmoji}`;
+    let hook = `${e1} LEVEL UP WITH ${agency.brandName.toUpperCase()} ${e2}`;
     if (ctx.style === 'thought_leadership') {
-      hook = `THE STANDARD OF EXCELLENCE ${signatureEmoji}🔬`;
+      hook = `${e2} WHY MODERN TEAMS CHOOSE ${agency.brandName.toUpperCase()}`;
     } else if (ctx.style === 'educational_tips') {
-      hook = `3 ESSENTIAL TRUTHS YOU NEED TO KNOW 🛑`;
+      hook = `💡 3 SMART MOVES YOU SHOULD MAKE THIS QUARTER ${e1}`;
     } else if (ctx.style === 'viral_hook') {
-      hook = `POV: YOU FOUND THE HOLY GRAIL FORMULA ${signatureEmoji}${secondaryEmoji}`;
+      hook = `⚡ STOP LETTING OUTDATED SYSTEMS SLOW YOU DOWN ${e1}`;
     }
 
-    // Use Brand Brain USPs if available, fallback to defaults
-    const bodyPoints =
-      ctx.usps && ctx.usps.length > 0
-        ? ctx.usps.slice(0, 3).map((usp: string, i: number) => {
-            const emoji = ctx.emojiPreferences?.signatureEmojis?.[i] || '✨';
-            return `${emoji} ${usp}`;
-          })
-        : [
-            '✨ Clinically verified formula backed by rigorous research',
-            '🌿 Clean, ethical formulation with active botanicals',
-            '💧 Engineered for sustained barrier hydration and performance',
-          ];
+    const bodyPoints = ctx.usps.slice(0, 3).map((usp: string, i: number) => {
+      const emoji = agency.signatureEmojis[i % agency.signatureEmojis.length] || '✨';
+      return `${emoji} ${usp}`;
+    });
 
-    // Use Brand Brain CTA preferences if available
-    const cta = ctx.ctaPreferences && ctx.ctaPreferences.length > 0
-      ? ctx.ctaPreferences[0]
-      : ctx.metric
-      ? `Use code ${ctx.promoCode} for ${ctx.metric} off launch orders. Tap link in bio to shop now!`
-      : 'Tap the link in bio to explore the full collection!';
+    const cta =
+      ctx.metric
+        ? `Mention code ${ctx.promoCode} for ${ctx.metric} on your kickoff package — tap the link in bio!`
+        : ctx.ctaPreferences[0] || `Tap the link in bio to connect with ${agency.brandName}!`;
 
-    const hashtags = [
-      ...ctx.defaultHashtags,
-      '#DailyRoutine',
-      '#BrandExcellence',
-      '#CommunityFirst',
-    ];
+    const hashtags = agency.defaultHashtags.slice(0, 5);
+    const disclaimerBlock = ctx.brandDisclaimer ? `\n\n${ctx.brandDisclaimer}` : '';
+    const workLine = agency.agencyWork ? `\n\n${agency.agencyWork}` : '';
 
-    const content = `${hook}\n\n${ctx.prompt}\n\nKey Highlights:\n${bodyPoints.join('\n')}\n\n${cta}\n\n${ctx.brandDisclaimer}\n\n.\n.\n${hashtags.join(' ')}`;
+    const content = `${hook}\n\n${ctx.prompt}${workLine}\n\nKey Highlights:\n${bodyPoints.join('\n')}\n\n👉 ${cta}${disclaimerBlock}\n\n${hashtags.join(' ')}`;
 
     return {
       platform: 'instagram',
@@ -275,28 +397,27 @@ export class AiCopyService {
     };
   }
 
-  // X (TWITTER) COPYWRITER (STRICT <280 CHARACTERS)
+  // X (TWITTER) COPYWRITER (STRICT <=280 CHARACTERS)
   private static createTwitterCopy(ctx: any): PlatformCopyVariant {
-    const link = `https://${ctx.brand.slug || 'brand'}.com`;
-    const signatureEmoji = ctx.emojiPreferences?.signatureEmojis?.[0] || '✨';
+    const { agency } = ctx;
+    const e1 = agency.signatureEmojis[0] || '🚀';
 
-    let hook = `Elevating standards every day ${signatureEmoji}`;
+    let hook = `Building what's next at ${agency.brandName} ${e1}`;
     if (ctx.style === 'thought_leadership') {
-      hook = 'True innovation requires verifiable substance, not marketing hype.';
+      hook = `Real ${agency.industry} impact comes from execution, not buzzwords.`;
     } else if (ctx.style === 'educational_tips') {
-      hook = 'Quick insight: Consistency beats intensity every single time.';
+      hook = `Quick tip from ${agency.brandName}: Invest in scalable foundations early.`;
     } else if (ctx.style === 'viral_hook') {
-      hook = 'Once you experience the difference, there is no going back.';
+      hook = `Outdated workflows cost more than upgrading them.`;
     }
 
-    const ctaChoice = ctx.ctaPreferences?.[0] || 'Explore now:';
-    const tag1 = ctx.defaultHashtags[0] || `#${ctx.brand.name.replace(/\s+/g, '')}`;
-    const tag2 = ctx.defaultHashtags[1] || '#Innovation';
+    const tag1 = agency.defaultHashtags[0] || agency.brandTag;
+    const tag2 = agency.defaultHashtags[1] || '#Innovation';
+    const shortPrompt = ctx.prompt.length > 105 ? `${ctx.prompt.slice(0, 102)}...` : ctx.prompt;
 
-    // Construct tweet ensuring <= 270 chars
-    let tweet = `${hook}\n\n${ctx.prompt.slice(0, 110)}...\n\n${ctaChoice} ${link}\n\n${tag1} ${tag2}`;
+    let tweet = `${hook}\n\n${shortPrompt}\n\n${agency.websiteUrl}\n\n${tag1} ${tag2}`;
     if (tweet.length > 275) {
-      tweet = `${hook}\n\n${ctaChoice} ${link}\n\n${tag1} ${tag2}`;
+      tweet = `${hook}\n\n${shortPrompt.slice(0, 80)}...\n\n${tag1} ${tag2}`;
     }
 
     return {
@@ -306,25 +427,31 @@ export class AiCopyService {
       characterLimit: 280,
       hashtags: [tag1, tag2],
       hookTitle: hook,
-      callToAction: `${ctaChoice} ${link}`,
+      callToAction: agency.websiteUrl,
     };
   }
 
   // LINKEDIN COPYWRITER
   private static createLinkedinCopy(ctx: any): PlatformCopyVariant {
-    const hook = `Innovation in modern enterprise starts with transparent integrity.`;
-    const brandName = ctx.brand.name;
+    const { agency } = ctx;
+    let hook = `Driving measurable impact in ${agency.industry} starts with reliable execution.`;
+    if (ctx.style === 'promotional_launch') {
+      hook = `🚀 Proud to share what we're building at ${agency.brandName}.`;
+    } else if (ctx.style === 'educational_tips') {
+      hook = `💡 3 practical lessons our team at ${agency.brandName} applies on every client engagement:`;
+    } else if (ctx.style === 'viral_hook') {
+      hook = `Most growing organizations don't have a strategy problem — they have an execution bottleneck.`;
+    }
 
-    const uspBullets =
-      ctx.usps && ctx.usps.length > 0
-        ? ctx.usps.slice(0, 3).map((usp: string) => `• ${usp}`).join('\n')
-        : '• 100% verifiable clinical testing\n• Sustainable, ethical production\n• Customer-centric engineering';
+    const uspBullets = ctx.usps.slice(0, 3).map((usp: string) => `• ${usp}`).join('\n');
+    const workSummary = agency.agencyWork
+      ? `About our work: ${agency.agencyWork}`
+      : `At ${agency.brandName}, we partner with forward-thinking teams across ${agency.industry}.`;
+    const cta = ctx.ctaPreferences[1] || ctx.ctaPreferences[0] || 'How is your team tackling this? Share your thoughts below.';
+    const hashtags = Array.from(new Set([...agency.defaultHashtags.slice(0, 4), '#Leadership', '#Growth'])).slice(0, 5);
+    const disclaimerBlock = ctx.brandDisclaimer ? `\n\n${ctx.brandDisclaimer}` : '';
 
-    const cta = ctx.ctaPreferences?.[1] || ctx.ctaPreferences?.[0] || 'Let us know your perspective in the comments below.';
-
-    const content = `${hook}\n\nAt ${brandName}, we believe our community deserves verifiable quality and radical transparency.\n\n${ctx.prompt}\n\nKey Strategic Pillars:\n${uspBullets}\n\n${cta}\n\n${ctx.brandDisclaimer}\n\n#Innovation #Leadership #Excellence #Strategy #FounderJourney`;
-
-    const hashtags = ['#Innovation', '#Leadership', '#Excellence', '#Strategy', '#FounderJourney'];
+    const content = `${hook}\n\n${ctx.prompt}\n\n${workSummary}\n\nHow ${agency.brandName} delivers value:\n${uspBullets}\n\n${cta}${disclaimerBlock}\n\n${hashtags.join(' ')}`;
 
     return {
       platform: 'linkedin',
@@ -339,13 +466,14 @@ export class AiCopyService {
 
   // TIKTOK COPYWRITER
   private static createTiktokCopy(ctx: any): PlatformCopyVariant {
-    const signatureEmoji = ctx.emojiPreferences?.signatureEmojis?.[0] || '✨';
-    const onScreenText = `POV: You discovered ${ctx.brand.name} and your routine is changed forever ${signatureEmoji}`;
-    const audioSuggestion = 'Trending Ambient Lo-Fi • Original Sound (250k+ uses)';
+    const { agency } = ctx;
+    const e1 = agency.signatureEmojis[0] || '🚀';
+    const onScreenText = `How ${agency.brandName} solves ${agency.industry} challenges fast ${e1}`;
+    const audioSuggestion = 'Trending Upbeat Tech / Modern Lo-Fi Instrumental';
 
-    const cta = ctx.ctaPreferences?.[0] || 'Link in bio before stock runs out!';
-    const caption = `${ctx.prompt.slice(0, 90)}... ${cta} ${signatureEmoji} #fyp #viral #dailyroutine`;
-    const hashtags = ['#fyp', '#viral', '#dailyroutine', ctx.defaultHashtags[0] || `#${ctx.brand.name.replace(/\s+/g, '')}`];
+    const cta = ctx.ctaPreferences[0] || `Visit ${agency.websiteUrl} to get started!`;
+    const hashtags = [agency.brandTag, agency.defaultHashtags[1] || '#TechTips', '#BusinessGrowth', '#fyp'];
+    const caption = `${ctx.prompt.slice(0, 110)} ${e1} ${cta} ${hashtags.join(' ')}`;
 
     return {
       platform: 'tiktok',
@@ -353,7 +481,7 @@ export class AiCopyService {
       characterCount: caption.length,
       characterLimit: 2200,
       hashtags,
-      hookTitle: `POV: You discovered ${ctx.brand.name} ${signatureEmoji}`,
+      hookTitle: onScreenText,
       callToAction: cta,
       onScreenTextIdea: onScreenText,
       audioSuggestion,
@@ -362,23 +490,16 @@ export class AiCopyService {
 
   // YOUTUBE COPYWRITER
   private static createYoutubeCopy(ctx: any): PlatformCopyVariant {
-    const signatureEmoji = ctx.emojiPreferences?.signatureEmojis?.[0] || '▶️';
-    const link = `https://${ctx.brand.slug || 'brand'}.example.com`;
-    const hook = `${ctx.brand.name} — Official Spotlight & Breakdown ${signatureEmoji}`;
-    const bodyPoints =
-      ctx.usps && ctx.usps.length > 0
-        ? ctx.usps.slice(0, 3).map((u: string) => `• ${u}`)
-        : [
-            '• High-performance technology and verifiable results',
-            '• Crafted for seamless everyday integration',
-            '• Trusted by forward-thinking teams worldwide',
-          ];
-    const cta = ctx.ctaPreferences?.[0] || `Subscribe to our channel and visit: ${link}`;
-    const hashtags = ['#Shorts', '#YouTube', `#${ctx.brand.name.replace(/\s+/g, '')}`, '#Innovation', '#Spotlight'];
+    const { agency } = ctx;
+    const e1 = agency.signatureEmojis[0] || '▶️';
+    const hook = `${agency.brandName} — ${agency.industry} Spotlight & Deep Dive ${e1}`;
+    const bodyPoints = ctx.usps.slice(0, 3).map((u: string) => `• ${u}`);
+    const cta = ctx.ctaPreferences[0] || `Visit ${agency.websiteUrl} to work with our team`;
+    const hashtags = ['#Shorts', '#YouTube', ...agency.defaultHashtags.slice(0, 3)];
+    const workLine = agency.agencyWork ? `\n\nAbout ${agency.brandName}:\n${agency.agencyWork}` : '';
+    const disclaimerBlock = ctx.brandDisclaimer ? `\n\n${ctx.brandDisclaimer}` : '';
 
-    const content = `${hook}\n\n${ctx.prompt}\n\nKey Highlights & What You Will Learn:\n${bodyPoints.join(
-      '\n'
-    )}\n\n🔔 Subscribe to the official ${ctx.brand.name} channel for weekly updates.\n👉 Explore the platform: ${link}\n\n${ctx.brandDisclaimer}\n\n${hashtags.join(' ')}`;
+    const content = `${hook}\n\n${ctx.prompt}${workLine}\n\nKey Takeaways:\n${bodyPoints.join('\n')}\n\n🔔 Subscribe to ${agency.brandName} for weekly insights & project walkthroughs.\n👉 ${cta}${disclaimerBlock}\n\n${hashtags.join(' ')}`;
 
     return {
       platform: 'youtube' as any,
@@ -393,13 +514,15 @@ export class AiCopyService {
 
   // PINTEREST COPYWRITER
   private static createPinterestCopy(ctx: any): PlatformCopyVariant {
-    const signatureEmoji = ctx.emojiPreferences?.signatureEmojis?.[0] || '📌';
-    const link = `https://${ctx.brand.slug || 'brand'}.example.com`;
-    const hook = `${ctx.brand.name} Ideas & Curated Inspiration ${signatureEmoji}`;
-    const cta = ctx.ctaPreferences?.[0] || `Save this pin and explore more at ${link}`;
-    const hashtags = ['#PinterestInspo', '#DesignInspiration', `#${ctx.brand.name.replace(/\s+/g, '')}`, '#Aesthetic', '#Trending'];
+    const { agency } = ctx;
+    const hook = `${agency.brandName} | ${agency.industry} Ideas & Solutions 📌`;
+    const cta = ctx.ctaPreferences[0] || `Save this pin and explore more at ${agency.websiteUrl}`;
+    const hashtags = agency.defaultHashtags.slice(0, 4);
 
-    const content = `${hook}\n\n${ctx.prompt}\n\n✨ Discover curated elegance and practical innovation from ${ctx.brand.name}. Tap to read more, save to your board, and explore the collection.\n\n👉 ${cta}\n\n${hashtags.join(' ')}`;
+    let content = `${hook}\n\n${ctx.prompt}\n\n👉 ${cta}\n\n${hashtags.join(' ')}`;
+    if (content.length > 495) {
+      content = `${content.slice(0, 492)}...`;
+    }
 
     return {
       platform: 'pinterest' as any,
@@ -432,206 +555,184 @@ export class AiCopyService {
     brandKit?: any,
     brandBrain?: BrandBrain
   ): AiContentGenerateResponse {
-    const { contentType, prompt, targetAudience, callToAction, targetLanguage } = request;
-    const entities = this.extractCoreEntities(prompt);
-    const brandName = brand.name || 'Brand';
-    const link = `https://${brand.slug || 'brand'}.com`;
-    const defaultCta = callToAction || (brandBrain?.ctaPreferences?.[0]) || 'Learn more & explore today';
+    const { contentType, prompt, callToAction } = request;
+    const agency = this.buildAgencyContext(brand, brandKit, brandBrain);
+    const brandName = agency.brandName;
+    const link = agency.websiteUrl;
+    const defaultCta = callToAction || agency.ctaPreferences[0] || `Explore ${brandName} at ${link}`;
+    const uspList = agency.usps.slice(0, 3);
+    const workContext = agency.agencyWork
+      ? `${agency.agencyWork}`
+      : `${brandName} delivers reliable ${agency.industry} solutions built for client growth.`;
 
     let content = '';
     let title = `${brandName} • ${contentType.replace(/_/g, ' ').toUpperCase()}`;
-    let hashtags: string[] = ['#Innovation', `#${brandName.replace(/\s+/g, '')}`, '#Quality'];
+    let hashtags: string[] = agency.defaultHashtags;
     let slidesOrScenes: Array<{ number: number; headline?: string; body: string; visualDirection?: string }> | undefined = undefined;
 
     switch (contentType) {
       case 'instagram_caption': {
-        const hook = `✨ Something game-changing just arrived.`;
-        const body = `We built this for everyone who demands more from their daily routine.\n\n${prompt}\n\nHere is why it changes everything:\n• 100% science-backed and clinically verified\n• Designed for effortless everyday performance\n• Zero compromises on quality or ethics`;
-        const ctaText = `👉 Ready to experience the difference? Tap the link in bio to explore now!`;
-        const tags = [`#${brandName.replace(/\s+/g, '')}`, '#DailyRoutine', '#TransformYourDay', '#ProductExcellence', '#CommunityFirst'];
-        content = `${hook}\n\n${body}\n\n${ctaText}\n\n.\n.\n${tags.join(' ')}`;
+        const hook = `${agency.signatureEmojis[0] || '🚀'} Something powerful from ${brandName}.`;
+        const body = `${prompt}\n\n${workContext}\n\nWhy teams partner with us:\n${uspList.map((u) => `• ${u}`).join('\n')}`;
+        const ctaText = `👉 ${defaultCta}`;
+        const tags = agency.defaultHashtags.slice(0, 5);
+        content = `${hook}\n\n${body}\n\n${ctaText}\n\n${tags.join(' ')}`;
         hashtags = tags;
         title = `Instagram Caption: ${prompt.slice(0, 36)}...`;
         break;
       }
 
       case 'facebook_post': {
-        const hook = `Let's be honest: Finding a solution that actually delivers on its promises isn't easy.`;
-        const story = `At ${brandName}, we spent months refining every single detail of this release so you never have to settle for second best.\n\n${prompt}\n\nWhether you're just starting your journey or looking to upgrade your existing routine, this was designed specifically for you.`;
-        const question = `💬 Question for our community: What is the biggest frustration you've faced with standard alternatives? Let us know in the comments below!`;
-        const ctaText = `🔗 Discover all the details and claim your early access here: ${link}`;
-        content = `${hook}\n\n${story}\n\n${question}\n\n${ctaText}`;
+        const hook = `Looking for a dependable ${agency.industry} partner that actually delivers?`;
+        const story = `At ${brandName}, we focus on real outcomes.\n\n${prompt}\n\n${workContext}\n\n${uspList.map((u) => `✅ ${u}`).join('\n')}`;
+        const question = `💬 What challenge is your team solving right now? Tell us in the comments or send us a message!`;
+        const ctaText = `🔗 ${defaultCta}`;
+        content = `${hook}\n\n${story}\n\n${question}\n\n${ctaText}\n\n${agency.defaultHashtags.slice(0, 4).join(' ')}`;
         title = `Facebook Post: ${prompt.slice(0, 36)}...`;
         break;
       }
 
       case 'linkedin_post': {
-        const hook = `The most common mistake leaders make when adopting new solutions is overlooking verifiable efficacy.`;
-        const takeaway1 = `• 1. Quality must be measurable: If results can't be validated objectively, enthusiasm fades fast.`;
-        const takeaway2 = `• 2. Workflow simplicity wins: The best innovation is the one your team actually loves using daily.`;
-        const takeaway3 = `• 3. Transparency builds compound trust: Clear communication always outperforms marketing hyperbole.`;
-        const context = `At ${brandName}, that philosophy drove our latest initiative:\n\n"${prompt}"\n\nKey Strategic Pillars:\n${takeaway1}\n${takeaway2}\n${takeaway3}`;
-        const discussion = `How is your organization approaching this shift this quarter? I'd welcome your perspective in the comments below.`;
-        const tags = ['#Leadership', '#Innovation', '#OperationalExcellence', '#IndustryTrends', '#FutureOfWork'];
+        const hook = `The organizations winning in ${agency.industry} focus on execution, scalability, and measurable ROI.`;
+        const context = `At ${brandName}, that principle guides every engagement:\n\n"${prompt}"\n\n${workContext}\n\nKey Strategic Pillars:\n${uspList.map((u, i) => `• ${i + 1}. ${u}`).join('\n')}`;
+        const discussion = `How is your team approaching this priority this quarter? We'd love to hear your perspective below.`;
+        const tags = Array.from(new Set([...agency.defaultHashtags.slice(0, 4), '#Leadership'])).slice(0, 5);
         content = `${hook}\n\n${context}\n\n${discussion}\n\n${tags.join(' ')}`;
         hashtags = tags;
-        title = `LinkedIn Thought Leadership: ${prompt.slice(0, 36)}...`;
+        title = `LinkedIn Post: ${prompt.slice(0, 36)}...`;
         break;
       }
 
       case 'x_post': {
         const shortPrompt = prompt.length > 120 ? `${prompt.slice(0, 115)}...` : prompt;
-        const tag1 = `#${brandName.replace(/\s+/g, '')}`;
-        content = `Stop settling for outdated methods.\n\n${shortPrompt}\n\nExplore the release here: ${link}\n\n${tag1} #Innovation`;
+        const tag1 = agency.defaultHashtags[0] || agency.brandTag;
+        const tag2 = agency.defaultHashtags[1] || '#Innovation';
+        content = `Upgrade how you scale with ${brandName}.\n\n${shortPrompt}\n\n${link}\n\n${tag1} ${tag2}`;
         if (content.length > 275) {
-          content = `${shortPrompt.slice(0, 150)}...\n\nExplore now: ${link}\n\n${tag1}`;
+          content = `${shortPrompt.slice(0, 150)}...\n\n${link}\n\n${tag1}`;
         }
-        hashtags = [tag1, '#Innovation'];
+        hashtags = [tag1, tag2];
         title = `X Post: ${prompt.slice(0, 30)}...`;
         break;
       }
 
       case 'x_thread': {
         title = `X Thread (5 Tweets): ${prompt.slice(0, 32)}...`;
-        const tweet1 = `🧵 1/5 The conventional way of handling this is broken.\n\nMost people waste hours on trial-and-error without ever fixing the root cause.\n\nHere is how ${brandName} is changing the game forever 👇`;
-        const tweet2 = `2/5 The Real Problem:\n\nStandard options focus on surface symptoms while ignoring long-term sustainability.\n\n${prompt.slice(0, 160)}`;
-        const tweet3 = `3/5 The 3 Core Pillars We Built Into This Solution:\n\n• Verifiable clinical/technical precision\n• 50% reduction in friction or routine overhead\n• Built-in adaptability for long-term consistency`;
-        const tweet4 = `4/5 Real-World Impact:\n\nEarly testers reported a noticeable transformation within their first 14 days of use—zero guesswork required.`;
-        const tweet5 = `5/5 Summary:\n\n1. Stop relying on outdated tools\n2. Demand verified quality\n3. Start with ${brandName}\n\nExplore full details: ${link}\n\n🔁 Retweet if this helped and follow @${brand.slug || 'brand'} for more insights!`;
+        const tweet1 = `🧵 1/5 Most teams lose time and budget trying to scale on disconnected tools.\n\nHere is how ${brandName} solves it in ${agency.industry} 👇`;
+        const tweet2 = `2/5 The Core Challenge:\n\n${prompt.slice(0, 180)}`;
+        const tweet3 = `3/5 Our Approach at ${brandName}:\n\n${uspList.map((u) => `• ${u}`).join('\n')}`;
+        const tweet4 = `4/5 About Our Work:\n\n${workContext.slice(0, 210)}`;
+        const tweet5 = `5/5 Ready to build?\n\n👉 ${defaultCta}\n🔗 ${link}\n\n🔁 Repost to share with your network & follow @${brand.slug || 'brand'}!`;
 
         content = `${tweet1}\n\n---\n\n${tweet2}\n\n---\n\n${tweet3}\n\n---\n\n${tweet4}\n\n---\n\n${tweet5}`;
         slidesOrScenes = [
           { number: 1, headline: 'Tweet 1 (Hook)', body: tweet1 },
-          { number: 2, headline: 'Tweet 2 (Problem)', body: tweet2 },
-          { number: 3, headline: 'Tweet 3 (Framework)', body: tweet3 },
-          { number: 4, headline: 'Tweet 4 (Evidence)', body: tweet4 },
-          { number: 5, headline: 'Tweet 5 (CTA & Close)', body: tweet5 },
+          { number: 2, headline: 'Tweet 2 (Challenge)', body: tweet2 },
+          { number: 3, headline: 'Tweet 3 (Approach)', body: tweet3 },
+          { number: 4, headline: 'Tweet 4 (Agency Work)', body: tweet4 },
+          { number: 5, headline: 'Tweet 5 (CTA)', body: tweet5 },
         ];
         break;
       }
 
       case 'carousel_copy': {
-        title = `6-Slide Swipeable Carousel: ${prompt.slice(0, 32)}...`;
-        const slide1 = `Slide 1 (Cover):\n[Title]: The Complete Blueprint for ${brandName}\n[Subtitle]: What 95% of people get wrong (and the 3-step fix)\n[Action]: Swipe to learn →`;
-        const slide2 = `Slide 2 (The Trap):\n[Header]: Why Conventional Methods Fail\n[Body]: Most solutions rely on temporary band-aids. When you stop, the problem returns twice as hard.`;
-        const slide3 = `Slide 3 (The Innovation):\n[Header]: The ${brandName} Paradigm Shift\n[Body]: ${prompt}\n\nEngineered from the ground up to address the actual root cause.`;
-        const slide4 = `Slide 4 (Actionable Framework):\n[Header]: The 3 Pillars of Success\n[Point 1]: Clean, verified ingredients/logic\n[Point 2]: Minimal daily friction\n[Point 3]: Compounding long-term consistency`;
-        const slide5 = `Slide 5 (The Proof):\n[Header]: Real Data, Real Transformation\n[Body]: 94% of users in clinical evaluations reported dramatic improvements in their target metrics within 2 weeks.`;
-        const slide6 = `Slide 6 (Summary & CTA):\n[Header]: Ready to Level Up?\n[CTA]: Save this post for your next routine check. Tap the link in our bio to claim your early access today!`;
+        title = `6-Slide Carousel: ${prompt.slice(0, 32)}...`;
+        const slide1 = `Slide 1 (Cover):\n[Title]: How ${brandName} Delivers ${agency.industry} Excellence\n[Subtitle]: Practical blueprint for faster results\n[Action]: Swipe →`;
+        const slide2 = `Slide 2 (The Problem):\n[Header]: Why Generic Solutions Fall Short\n[Body]: Off-the-shelf fixes rarely fit real-world workflows or long-term scale.`;
+        const slide3 = `Slide 3 (The Solution):\n[Header]: The ${brandName} Way\n[Body]: ${prompt}\n\n${workContext}`;
+        const slide4 = `Slide 4 (Key Pillars):\n[Header]: What Sets Us Apart\n${uspList.map((u, i) => `[Point ${i + 1}]: ${u}`).join('\n')}`;
+        const slide5 = `Slide 5 (Client Impact):\n[Header]: Built for Measurable ROI\n[Body]: Faster delivery, smoother operations, and dependable support from day one.`;
+        const slide6 = `Slide 6 (CTA):\n[Header]: Let's Work Together\n[CTA]: ${defaultCta}`;
 
         content = `${slide1}\n\n---\n\n${slide2}\n\n---\n\n${slide3}\n\n---\n\n${slide4}\n\n---\n\n${slide5}\n\n---\n\n${slide6}`;
         slidesOrScenes = [
-          { number: 1, headline: 'Slide 1: Cover', body: slide1, visualDirection: 'High-contrast bold typography with subtle brand glow gradient' },
-          { number: 2, headline: 'Slide 2: The Trap', body: slide2, visualDirection: 'Split-screen graphic showing frustration vs. wasted time' },
-          { number: 3, headline: 'Slide 3: Innovation', body: slide3, visualDirection: 'Product hero render with highlighted key active components' },
-          { number: 4, headline: 'Slide 4: Framework', body: slide4, visualDirection: 'Clean 3-row numbered infographic cards' },
-          { number: 5, headline: 'Slide 5: Proof', body: slide5, visualDirection: 'Large stat callout with verified badge indicator' },
-          { number: 6, headline: 'Slide 6: CTA', body: slide6, visualDirection: 'Brand logo mark with bookmark / save icon graphic' },
+          { number: 1, headline: 'Slide 1: Cover', body: slide1 },
+          { number: 2, headline: 'Slide 2: Problem', body: slide2 },
+          { number: 3, headline: 'Slide 3: Solution', body: slide3 },
+          { number: 4, headline: 'Slide 4: Pillars', body: slide4 },
+          { number: 5, headline: 'Slide 5: Impact', body: slide5 },
+          { number: 6, headline: 'Slide 6: CTA', body: slide6 },
         ];
         break;
       }
 
       case 'story_copy': {
         title = `3-Frame Story Sequence: ${prompt.slice(0, 30)}...`;
-        const frame1 = `Frame 1 (Engagement Hook):\n[Visual]: High-energy behind-the-scenes teaser or product macro shot\n[Text Overlay]: Be honest... are you still struggling with this?\n[Interactive Sticker]: POLL STICKER: "Yes, constantly! 🙋‍♀️" vs. "Need a fix ASAP ⚡️"`;
-        const frame2 = `Frame 2 (Core Value Drop):\n[Visual]: Clean product presentation with subtle motion\n[Text Overlay]: We just dropped the solution you've been asking for:\n${prompt.slice(0, 110)}\n[Interactive Sticker]: QUESTION STICKER: "What questions do you have about the formula?"`;
-        const frame3 = `Frame 3 (Direct Conversion):\n[Visual]: Packaged product with countdown clock\n[Text Overlay]: First 100 orders get 20% off with launch privilege!\n[Interactive Sticker]: LINK STICKER: "${brandName} Launch Access" → ${link}`;
+        const frame1 = `Frame 1 (Hook):\n[Text Overlay]: Still struggling to scale your ${agency.industry} operations?\n[Sticker]: POLL: "Yes, need an upgrade!" vs. "Exploring options"`;
+        const frame2 = `Frame 2 (Value Drop):\n[Text Overlay]: ${prompt.slice(0, 130)}\n[Subtext]: ${brandName} handles it end-to-end.`;
+        const frame3 = `Frame 3 (CTA):\n[Text Overlay]: ${defaultCta}\n[Sticker]: LINK → ${link}`;
 
         content = `${frame1}\n\n---\n\n${frame2}\n\n---\n\n${frame3}`;
         slidesOrScenes = [
           { number: 1, headline: 'Frame 1: Poll Hook', body: frame1 },
           { number: 2, headline: 'Frame 2: Value Reveal', body: frame2 },
-          { number: 3, headline: 'Frame 3: Link Sticker CTA', body: frame3 },
+          { number: 3, headline: 'Frame 3: Link CTA', body: frame3 },
         ];
         break;
       }
 
       case 'reel_script': {
         title = `9:16 Reel Script: ${prompt.slice(0, 32)}...`;
-        const script = `🎬 9:16 VERTICAL REEL SCRIPT (30 SECONDS)\n\n` +
-          `[00:00 - 00:03] THE HOOK:\n` +
-          `• Visual: Creator looks directly into camera, points to screen with dynamic text overlay.\n` +
-          `• On-Screen Text: "If you're still doing this, we need to talk."\n` +
-          `• Voiceover: "If you're still doing this the old way, stop. Here is what nobody tells you."\n\n` +
-          `[00:04 - 00:12] THE AGITATION:\n` +
-          `• Visual: Fast B-roll cuts showing the everyday frustration or messy alternative.\n` +
-          `• Voiceover: "Most options force you to choose between spending a fortune or settling for zero results."\n\n` +
-          `[00:13 - 00:23] THE SOLUTION REVEAL:\n` +
-          `• Visual: Satisfying unboxing / aesthetic product texture shot in natural morning light.\n` +
-          `• Voiceover: "That's why ${brandName} created this: ${prompt.slice(0, 90)}."\n\n` +
-          `[00:24 - 00:30] THE CALL TO ACTION:\n` +
-          `• Visual: Creator demonstrates smooth application with smile.\n` +
-          `• On-Screen Text: "Link in bio to shop launch batch!"\n` +
-          `• Voiceover: "Tap the link in bio right now to grab yours before the first batch sells out!"\n\n` +
-          `🎵 Audio Recommendation: Trending Lofi Beats / Chill Pop Instrumental (High viral audio tag)`;
-
-        content = script;
+        content =
+          `🎬 9:16 VERTICAL REEL SCRIPT (30 SECONDS)\n\n` +
+          `[00:00 - 00:04] THE HOOK:\n` +
+          `• Visual: Dynamic presenter or clean screen showcase with bold headline.\n` +
+          `• Voiceover: "If your business is still running on outdated systems, watch this."\n\n` +
+          `[00:05 - 00:14] THE SOLUTION:\n` +
+          `• Visual: Showcase ${brandName}'s work in action.\n` +
+          `• Voiceover: "${prompt.slice(0, 130)}"\n\n` +
+          `[00:15 - 00:24] WHY ${brandName.toUpperCase()}:\n` +
+          `• On-Screen Bullets:\n${uspList.map((u) => `  - ${u}`).join('\n')}\n\n` +
+          `[00:25 - 00:30] CALL TO ACTION:\n` +
+          `• Voiceover: "${defaultCta}"\n` +
+          `• On-Screen Link: ${link}`;
         break;
       }
 
       case 'short_video_script': {
         title = `Short Video Script (TikTok / Shorts): ${prompt.slice(0, 30)}...`;
-        const script = `📱 SHORT VIDEO SCRIPT (45 SECONDS)\n\n` +
-          `[VISUAL 1]: Rapid macro zoom into ${brandName} product packaging.\n` +
-          `[TEXT 1]: "Why didn't anyone tell me about this sooner?!"\n` +
-          `[AUDIO 1]: "I genuinely thought everyone was exaggerating about ${brandName} until I tried it myself."\n\n` +
-          `[VISUAL 2]: Demonstration of ease-of-use and premium craftsmanship.\n` +
-          `[TEXT 2]: "3 reasons it's actually worth the hype:"\n` +
-          `[AUDIO 2]: "Three reasons this is different: First, it's formulated with 100% verified actives. Second, it absorbs with zero sticky residue. And third, the results speak for themselves."\n\n` +
-          `[VISUAL 3]: Split screen comparison or user testimonial quotes.\n` +
-          `[TEXT 3]: "Noticeable difference in 14 days 📈"\n` +
-          `[AUDIO 3]: "Within 14 days, you can physically see the transformation."\n\n` +
-          `[VISUAL 4]: Hero product bottle with CTA arrow pointing to bio.\n` +
-          `[TEXT 4]: "Claim your 20% discount code below!"\n` +
-          `[AUDIO 4]: "Don't wait until it sells out again—tap the link in our bio to claim yours today!"`;
-
-        content = script;
+        content =
+          `📱 SHORT VIDEO SCRIPT (45 SECONDS)\n\n` +
+          `[SCENE 1 - HOOK]: "Here's how modern businesses save hours every week with ${brandName}."\n\n` +
+          `[SCENE 2 - CORE TOPIC]: "${prompt.slice(0, 140)}"\n\n` +
+          `[SCENE 3 - 3 KEY BENEFITS]:\n${uspList.map((u, i) => `${i + 1}. ${u}`).join('\n')}\n\n` +
+          `[SCENE 4 - CTA]: "${defaultCta} — link in bio or visit ${link}!"`;
         break;
       }
 
       case 'ad_copy': {
         title = `High-Converting Paid Social Ad: ${prompt.slice(0, 30)}...`;
-        const ad = `📢 HIGH-CONVERTING PAID SOCIAL AD CREATIVE\n\n` +
+        content =
+          `📢 PAID SOCIAL AD CREATIVE — ${brandName.toUpperCase()}\n\n` +
           `[PRIMARY TEXT]:\n` +
-          `Tired of overpaying for solutions that fail to deliver visible results?\n\n` +
-          `Meet ${brandName}: ${prompt}\n\n` +
-          `✨ Clinically verified results in as little as 14 days\n` +
-          `✨ 100% dermatologist tested & cruelty-free\n` +
-          `✨ 30-Day Money-Back Satisfaction Guarantee\n\n` +
-          `Join over 25,000+ satisfied customers who have made the switch.\n\n` +
-          `👉 Claim 20% OFF your launch order with code GLOW20 at checkout today!\n\n` +
-          `[HEADLINE OPTION 1 - DIRECT BENEFIT]:\n` +
-          `Experience Verifiable Radiance in 14 Days\n\n` +
-          `[HEADLINE OPTION 2 - SOCIAL PROOF]:\n` +
-          `Rated 4.9/5 by Skincare Enthusiasts Worldwide\n\n` +
-          `[HEADLINE OPTION 3 - URGENCY]:\n` +
-          `Limited Launch Batch: 20% Off Ends Sunday\n\n` +
-          `[NEWSFEED DESCRIPTION]:\n` +
-          `Free Carbon-Neutral Shipping on all orders over $40. 30-day risk-free trial.\n\n` +
-          `[CALL TO ACTION BUTTON]:\n` +
-          `Shop Now / Get Offer`;
-
-        content = ad;
+          `Looking for a trusted ${agency.industry} partner?\n\n` +
+          `${prompt}\n\n${workContext}\n\n` +
+          `${uspList.map((u) => `✅ ${u}`).join('\n')}\n\n` +
+          `👉 ${defaultCta}\n\n` +
+          `[HEADLINE 1]: ${brandName} — ${agency.industry} Experts\n` +
+          `[HEADLINE 2]: Build Faster, Scale Smarter With ${brandName}\n` +
+          `[CTA BUTTON]: Get Quote / Learn More\n` +
+          `[DESTINATION]: ${link}`;
         break;
       }
 
       case 'youtube_description': {
-        title = `YouTube Video & Shorts Description: ${prompt.slice(0, 32)}...`;
-        const ytHook = `⚡️ ${brandName}: ${prompt}\n\nIn this video, we break down everything you need to know about our latest breakthrough: how it works, why it outperforms conventional alternatives, and how to get optimal results from day one.`;
-        const ytTimestamps = `⏱️ TIMESTAMPS / CHAPTERS:\n0:00 - Introduction & The Core Problem\n0:45 - What Makes ${brandName} Different\n2:15 - Active Ingredients & Clinical Breakdown\n4:30 - How to Integrate Into Your Daily Routine\n6:10 - Early Tester Results & Real Transformations\n7:45 - How to Claim Your Exclusive 20% Launch Discount`;
-        const ytLinks = `🔗 RESOURCES & LINKS:\n• Explore the full release: ${link}\n• Use code YOUTUBE20 for 20% off your first order\n• Subscribe for weekly deep-dives: https://youtube.com/@${brand.slug || 'brand'}`;
-        const ytTags = [`#${brandName.replace(/\s+/g, '')}`, '#ProductReview', '#Innovation', '#RoutineUpgrade', '#Tutorial'];
-        content = `${ytHook}\n\n${ytTimestamps}\n\n${ytLinks}\n\n💬 Have questions or want to see a specific comparison? Drop your thoughts below!\n\n${ytTags.join(' ')}`;
+        title = `YouTube Video Description: ${prompt.slice(0, 32)}...`;
+        const ytHook = `⚡ ${brandName}: ${prompt}\n\n${workContext}`;
+        const ytTimestamps = `⏱️ CHAPTERS:\n0:00 - Introduction\n0:45 - The Challenge & Opportunity\n2:15 - How ${brandName} Solves It\n4:30 - Key Takeaways & Best Practices\n6:00 - Next Steps & Consultation`;
+        const ytLinks = `🔗 LINKS:\n• Website: ${link}\n• ${defaultCta}`;
+        const ytTags = agency.defaultHashtags.slice(0, 5);
+        content = `${ytHook}\n\n${ytTimestamps}\n\n${ytLinks}\n\n${ytTags.join(' ')}`;
         hashtags = ytTags;
         break;
       }
 
       case 'pinterest_pin': {
         title = `Pinterest Pin: ${prompt.slice(0, 32)}...`;
-        const pinHook = `📌 The Ultimate Guide to ${brandName}: Everything you need to know about ${prompt.slice(0, 100)}`;
-        const pinPoints = `✨ Why it's going viral:\n✔ Clean, dermatologist-backed formulation\n✔ Visible difference in 14 days\n✔ Zero sticky residue & ultra-lightweight feel`;
-        const pinCta = `👉 Save this Pin to your Wellness or Skincare board for later! Click the link to shop direct with exclusive launch perks.`;
-        const pinTags = [`#${brandName.replace(/\s+/g, '')}`, '#AestheticInspo', '#CleanLiving', '#DailyRoutine', '#PinOfTheDay'];
+        const pinHook = `📌 ${brandName} — ${agency.industry} Guide: ${prompt.slice(0, 110)}`;
+        const pinPoints = `✨ Highlights:\n${uspList.map((u) => `✔ ${u}`).join('\n')}`;
+        const pinCta = `👉 Save this pin and visit ${link} to learn more!`;
+        const pinTags = agency.defaultHashtags.slice(0, 5);
         content = `${pinHook}\n\n${pinPoints}\n\n${pinCta}\n\n${pinTags.join(' ')}`;
         hashtags = pinTags;
         break;

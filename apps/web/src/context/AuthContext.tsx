@@ -31,6 +31,8 @@ interface AuthContextType {
     fullName: string;
     agencyName: string;
     agencySlug: string;
+    agencyIndustry?: string;
+    agencyWork?: string;
   }) => Promise<any>;
   sendSignupOtp: (payload: { email: string; agencySlug?: string }) => Promise<{ success: boolean; message: string; expiresInSeconds: number; devOtp?: string }>;
   verifyOtpAndRegister: (payload: {
@@ -40,6 +42,8 @@ interface AuthContextType {
     password: string;
     agencyName: string;
     agencySlug: string;
+    agencyIndustry?: string;
+    agencyWork?: string;
   }) => Promise<any>;
   logout: () => Promise<void>;
   forgotPassword: (email: string) => Promise<{ success: boolean; message: string; devResetToken?: string }>;
@@ -102,6 +106,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     fullName: string;
     agencyName: string;
     agencySlug: string;
+    agencyIndustry?: string;
+    agencyWork?: string;
   }) => {
     const data = await api.auth.register(payload);
     if (data.tokens?.accessToken) {
@@ -125,9 +131,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     password: string;
     agencyName: string;
     agencySlug: string;
+    agencyIndustry?: string;
+    agencyWork?: string;
   }) => {
-    const res = await api.auth.verifyOtpAndRegister(payload);
-    const tokens = res.data?.tokens;
+    const res: any = await api.auth.verifyOtpAndRegister(payload);
+    const tokens = res?.data?.tokens || res?.tokens;
     if (tokens?.accessToken) {
       api.setToken(tokens.accessToken);
     }

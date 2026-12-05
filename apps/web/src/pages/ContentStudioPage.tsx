@@ -197,6 +197,11 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
   const [isTextareaExpanded, setIsTextareaExpanded] = useState(false);
   const lastAiGeneratedRef = useRef<Record<string, string>>({});
   const userTypedIdeaRef = useRef<string>('');
+  const [brandBrain, setBrandBrain] = useState<any | null>(null);
+  const [showAgencyWorkModal, setShowAgencyWorkModal] = useState(false);
+  const [agencyWorkIndustryInput, setAgencyWorkIndustryInput] = useState('IT & Software Development');
+  const [agencyWorkDescInput, setAgencyWorkDescInput] = useState('');
+  const [isSavingAgencyWork, setIsSavingAgencyWork] = useState(false);
   // Multi-channel selection for live publishing
   const [selectedLiveChannels, setSelectedLiveChannels] = useState<string[]>([
     'facebook',
@@ -430,6 +435,47 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
     }
   };
 
+  const loadBrandBrain = async () => {
+    if (!activeBrand) return;
+    try {
+      const brain: any = await api.brands.getBrain(activeBrand.id);
+      if (brain) {
+        setBrandBrain(brain);
+        setAgencyWorkIndustryInput(brain?.businessProfile?.industry || activeBrand.industry || 'IT & Software Development');
+        setAgencyWorkDescInput(brain?.businessProfile?.description || '');
+      }
+    } catch (err) {
+      console.error('Failed to load brand brain for Content Studio:', err);
+    }
+  };
+
+  const handleSaveAgencyWork = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeBrand) return;
+    try {
+      setIsSavingAgencyWork(true);
+      const cleanIndustry = agencyWorkIndustryInput.trim() || 'IT & Software Development';
+      const cleanDesc = agencyWorkDescInput.trim();
+      const updated = await api.brands.updateBrain(activeBrand.id, {
+        businessProfile: {
+          ...(brandBrain?.businessProfile || {}),
+          name: activeBrand.name,
+          industry: cleanIndustry,
+          description: cleanDesc,
+        },
+      });
+      await api.brands.update(activeBrand.id, { industry: cleanIndustry }).catch(() => {});
+      setBrandBrain(updated);
+      setShowAgencyWorkModal(false);
+      setSaveSuccess(`✨ Updated agency work profile for ${activeBrand.name}! AI posts will now reflect your services.`);
+      setTimeout(() => setSaveSuccess(null), 4000);
+    } catch (err: any) {
+      showToast('Failed to save agency work profile: ' + (err.message || 'Unknown error'), 'error');
+    } finally {
+      setIsSavingAgencyWork(false);
+    }
+  };
+
   useEffect(() => {
     if (activeBrand) {
       if (!initialPost && !isDirty) {
@@ -450,6 +496,7 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
       setMediaModalFolder('all');
       loadDesignCreations();
       loadSocialAccounts();
+      loadBrandBrain();
     }
   }, [activeBrand?.id]);
 
@@ -699,6 +746,7 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
     isCanvaStudioOpen ||
     isReelStudioOpen ||
     showQuickTourModal ||
+    showAgencyWorkModal ||
     !!studioConfirmModal;
 
   useEffect(() => {
@@ -713,6 +761,7 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
           setIsLivePublishConfirmModalOpen(false);
           setIsPublishSuccessModalOpen(false);
           setShowQuickTourModal(false);
+          setShowAgencyWorkModal(false);
           setStudioConfirmModal(null);
         }
       };
@@ -905,11 +954,14 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
     setIsGenerating(true);
     try {
       const effectiveStyle = overrideStyle || aiCopyStyle;
+      const agencyInd = brandBrain?.businessProfile?.industry || activeBrand.industry || 'our industry';
+      const agencyWorkSummary = brandBrain?.businessProfile?.description?.trim();
+      const workSuffix = agencyWorkSummary ? ` Focused on: ${agencyWorkSummary}` : '';
       const toneDefaultPrompts: Record<string, string> = {
-        promotional_launch: `Exciting launch spotlight from ${activeBrand.name} showcasing our latest offering, key benefits, and a strong call-to-action.`,
-        thought_leadership: `Executive industry perspective from ${activeBrand.name} sharing strategic insights and proven standards of excellence.`,
-        educational_tips: `3 practical, high-value tips from ${activeBrand.name} that help our community get measurable results today.`,
-        viral_hook: `Scroll-stopping conversation starter from ${activeBrand.name} designed to spark comments, saves, and shares.`,
+        promotional_launch: `Exciting service & solution launch from ${activeBrand.name} (${agencyInd}) showcasing our capabilities, client value, and clear call-to-action.${workSuffix}`,
+        thought_leadership: `Executive ${agencyInd} perspective from ${activeBrand.name} sharing strategic insights and proven engineering/delivery excellence.${workSuffix}`,
+        educational_tips: `3 practical ${agencyInd} tips from ${activeBrand.name} that help businesses get measurable results faster.${workSuffix}`,
+        viral_hook: `Scroll-stopping ${agencyInd} conversation starter from ${activeBrand.name} designed to spark comments, saves, and client inquiries.${workSuffix}`,
       };
 
       const currentText = variants[activePlatform]?.trim() || '';
@@ -1847,6 +1899,18 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
                   {connectedLiveCount} Live Channel{connectedLiveCount > 1 ? 's' : ''}
                 </span>
               )}
+              <button
+                type="button"
+                className="cp-status-dot-pill"
+                onClick={() => setShowAgencyWorkModal(true)}
+                title="Set what your agency does so AI writes accurate posts"
+                style={{ cursor: 'pointer', color: 'var(--accent-primary)', fontWeight: 700 }}
+              >
+                <Sparkles size={11} />
+                <span>
+                  {brandBrain?.businessProfile?.industry || activeBrand?.industry || 'Set Agency Work'} · Edit
+                </span>
+              </button>
             </div>
           </div>
         </div>
@@ -2966,6 +3030,92 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
           </button>
         </div>
       </div>
+
+      {/* ===================================================================== */}
+      {/* AGENCY WORK PROFILE MODAL (GUIDES AI POST GENERATION)                 */}
+      {/* ===================================================================== */}
+      {showAgencyWorkModal &&
+        createPortal(
+          <div className="modal-backdrop" onClick={() => setShowAgencyWorkModal(false)}>
+            <div
+              className="modal-dialog"
+              onClick={(e) => e.stopPropagation()}
+              style={{ maxWidth: '520px', width: '100%', padding: '24px', borderRadius: '20px' }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <Sparkles size={18} color="#7c3aed" />
+                  <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                    Agency Work & AI Context
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => setShowAgencyWorkModal(false)}
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <p style={{ margin: '0 0 16px', fontSize: '0.85rem', lineHeight: 1.5, color: 'var(--text-secondary)' }}>
+                Tell HoaspForge what <strong style={{ color: 'var(--text-primary)' }}>{activeBrand?.name}</strong> does. AI uses this profile whenever you generate posts or use quick prompts in Create Post.
+              </p>
+
+              <form onSubmit={handleSaveAgencyWork} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                <div>
+                  <label className="form-label" style={{ fontSize: '0.8rem', marginBottom: '6px', display: 'block' }}>
+                    Agency Industry / Category
+                  </label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    value={agencyWorkIndustryInput}
+                    onChange={(e) => setAgencyWorkIndustryInput(e.target.value)}
+                    placeholder="e.g. IT & Software Development"
+                    required
+                    style={{ width: '100%', borderRadius: '10px' }}
+                  />
+                </div>
+
+                <div>
+                  <label className="form-label" style={{ fontSize: '0.8rem', marginBottom: '6px', display: 'block' }}>
+                    What does your agency do? (Services, Products & Expertise)
+                  </label>
+                  <textarea
+                    rows={4}
+                    className="form-input"
+                    value={agencyWorkDescInput}
+                    onChange={(e) => setAgencyWorkDescInput(e.target.value)}
+                    placeholder="e.g. HOASP International is an IT and software development company providing IT services and developing all types of web, mobile, cloud, SaaS, and enterprise software applications."
+                    required
+                    style={{ width: '100%', borderRadius: '10px', resize: 'vertical', lineHeight: 1.5 }}
+                  />
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '4px' }}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => setShowAgencyWorkModal(false)}
+                    disabled={isSavingAgencyWork}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn btn-primary btn-sm"
+                    disabled={isSavingAgencyWork}
+                    style={{ background: 'linear-gradient(135deg, #7c3aed 0%, #9333ea 100%)', border: 'none' }}
+                  >
+                    {isSavingAgencyWork ? 'Saving...' : 'Save Agency Work'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>,
+          document.body
+        )}
 
       {/* ===================================================================== */}
       {/* QUICK TOUR MODAL                                                      */}

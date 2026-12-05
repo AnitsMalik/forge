@@ -6,6 +6,7 @@ import { AppError } from '../../middleware/errorHandler.js';
 import { hashPassword } from './passwordService.js';
 import { signAccessToken, createRefreshTokenSession } from './tokenService.js';
 import { recordAuthAudit } from './authAuditService.js';
+import { BrandBrainService } from '../brandBrainService.js';
 
 export interface SendSignupOtpParams {
   email: string;
@@ -19,6 +20,8 @@ export interface VerifyAndRegisterParams {
   password: string;
   agencyName: string;
   agencySlug: string;
+  agencyIndustry?: string;
+  agencyWork?: string;
 }
 
 export class SignupOtpService {
@@ -219,14 +222,21 @@ export class SignupOtpService {
     const passwordHash = await hashPassword(params.password);
     const now = new Date();
 
-    // 7. Atomically create Tenant, User (email_verified: true), and Tenant Membership
+    // 7. Atomically create Tenant, User (email_verified: true), Tenant Membership, Default Brand & Brand Brain
+    const cleanAgencyIndustry = params.agencyIndustry?.trim() || 'IT & Software Development';
+    const cleanAgencyWork = params.agencyWork?.trim() || '';
+    const defaultBrandId = crypto.randomUUID();
+
     await db.transaction(async (trx) => {
       await trx('tenants').insert({
         id: tenantId,
         name: params.agencyName.trim(),
         slug: cleanSlug,
         subscription_tier: 'standard',
-        settings: JSON.stringify({}),
+        settings: JSON.stringify({
+          agencyIndustry: cleanAgencyIndustry,
+          agencyWork: cleanAgencyWork,
+        }),
         created_at: now,
         updated_at: now,
       });
@@ -252,6 +262,34 @@ export class SignupOtpService {
         created_at: now,
         updated_at: now,
       });
+
+      await trx('brands').insert({
+        id: defaultBrandId,
+        tenant_id: tenantId,
+        name: params.agencyName.trim(),
+        slug: cleanSlug,
+        industry: cleanAgencyIndustry,
+        timezone: 'UTC',
+        created_at: now,
+        updated_at: now,
+      });
+
+      await trx('brand_users').insert({
+        id: crypto.randomUUID(),
+        brand_id: defaultBrandId,
+        user_id: userId,
+        brand_role: 'brand_manager',
+      });
+
+      await BrandBrainService.seedBrandBrainForBrand(
+        {
+          brandId: defaultBrandId,
+          brandName: params.agencyName.trim(),
+          industry: cleanAgencyIndustry,
+          agencyWork: cleanAgencyWork,
+        },
+        trx
+      );
     });
 
     const user = await db('users').where({ id: userId }).first();

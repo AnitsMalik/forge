@@ -35,6 +35,7 @@ import {
 import { recordAuthAudit } from '../services/auth/authAuditService.js';
 import { setAuthCookies, clearAuthCookies } from '../middleware/cookieAuth.js';
 import { SignupOtpService } from '../services/auth/signupOtp.service.js';
+import { BrandBrainService } from '../services/brandBrainService.js';
 
 export async function sendSignupOtp(req: Request, res: Response, next: NextFunction) {
   try {
@@ -48,9 +49,9 @@ export async function sendSignupOtp(req: Request, res: Response, next: NextFunct
 
 export async function verifyOtpAndRegister(req: Request, res: Response, next: NextFunction) {
   try {
-    const { email, otp, fullName, password, agencyName, agencySlug } = req.body;
+    const { email, otp, fullName, password, agencyName, agencySlug, agencyIndustry, agencyWork } = req.body;
     const result = await SignupOtpService.verifyAndRegister(
-      { email, otp, fullName, password, agencyName, agencySlug },
+      { email, otp, fullName, password, agencyName, agencySlug, agencyIndustry, agencyWork },
       req.ip,
       req.headers['user-agent']
     );
@@ -101,14 +102,21 @@ export async function register(req: Request, res: Response, next: NextFunction) 
     const passwordHash = await hashPassword(validated.password);
     const now = new Date();
 
-    // 3. Atomically create tenant, user, and tenant_user
+    // 3. Atomically create tenant, user, tenant_user, default brand & Brand Brain
+    const cleanAgencyIndustry = validated.agencyIndustry?.trim() || 'IT & Software Development';
+    const cleanAgencyWork = validated.agencyWork?.trim() || '';
+    const defaultBrandId = crypto.randomUUID();
+
     await db.transaction(async (trx) => {
       await trx('tenants').insert({
         id: tenantId,
         name: validated.agencyName.trim(),
         slug: normalizedSlug,
         subscription_tier: 'standard',
-        settings: JSON.stringify({}),
+        settings: JSON.stringify({
+          agencyIndustry: cleanAgencyIndustry,
+          agencyWork: cleanAgencyWork,
+        }),
         created_at: now,
         updated_at: now,
       });
@@ -134,6 +142,34 @@ export async function register(req: Request, res: Response, next: NextFunction) 
         created_at: now,
         updated_at: now,
       });
+
+      await trx('brands').insert({
+        id: defaultBrandId,
+        tenant_id: tenantId,
+        name: validated.agencyName.trim(),
+        slug: normalizedSlug,
+        industry: cleanAgencyIndustry,
+        timezone: 'UTC',
+        created_at: now,
+        updated_at: now,
+      });
+
+      await trx('brand_users').insert({
+        id: crypto.randomUUID(),
+        brand_id: defaultBrandId,
+        user_id: userId,
+        brand_role: 'brand_manager',
+      });
+
+      await BrandBrainService.seedBrandBrainForBrand(
+        {
+          brandId: defaultBrandId,
+          brandName: validated.agencyName.trim(),
+          industry: cleanAgencyIndustry,
+          agencyWork: cleanAgencyWork,
+        },
+        trx
+      );
     });
 
     const user = await db('users').where({ id: userId }).first();

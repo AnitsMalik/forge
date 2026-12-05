@@ -39,6 +39,8 @@ export const WorkspaceSwitcher: React.FC<WorkspaceSwitcherProps> = ({
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [newWorkspaceName, setNewWorkspaceName] = useState('');
+  const [newWorkspaceIndustry, setNewWorkspaceIndustry] = useState('IT & Software Development');
+  const [newWorkspaceWork, setNewWorkspaceWork] = useState('');
   const [creating, setCreating] = useState(false);
   const [switchingId, setSwitchingId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -110,7 +112,11 @@ export const WorkspaceSwitcher: React.FC<WorkspaceSwitcherProps> = ({
     try {
       setCreating(true);
       setErrorMsg(null);
-      const res = await api.workspaces.create({ name: newWorkspaceName.trim() });
+      const res = await api.workspaces.create({
+        name: newWorkspaceName.trim(),
+        agencyIndustry: newWorkspaceIndustry.trim() || undefined,
+        agencyWork: newWorkspaceWork.trim() || undefined,
+      });
       if (res?.id) {
         // Automatically switch to the newly created workspace
         const switchRes = await api.workspaces.switch(res.id);
@@ -120,6 +126,7 @@ export const WorkspaceSwitcher: React.FC<WorkspaceSwitcherProps> = ({
           await refreshBrands();
           setIsCreateOpen(false);
           setNewWorkspaceName('');
+          setNewWorkspaceWork('');
           window.location.reload();
         }
       }
@@ -493,13 +500,13 @@ export const WorkspaceSwitcher: React.FC<WorkspaceSwitcherProps> = ({
             )}
 
             <form onSubmit={handleCreateWorkspace}>
-              <div style={{ marginBottom: '20px' }}>
+              <div style={{ marginBottom: '14px' }}>
                 <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
-                  Workspace / Agency Name
+                  Workspace / Agency Name *
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. Acme Marketing Studio"
+                  placeholder="e.g. HOASP International"
                   value={newWorkspaceName}
                   onChange={(e) => setNewWorkspaceName(e.target.value)}
                   required
@@ -513,6 +520,61 @@ export const WorkspaceSwitcher: React.FC<WorkspaceSwitcherProps> = ({
                     color: 'var(--text-primary)',
                     fontSize: '0.9rem',
                     outline: 'none',
+                  }}
+                />
+              </div>
+
+              <div style={{ marginBottom: '14px' }}>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
+                  Agency Industry
+                </label>
+                <select
+                  value={newWorkspaceIndustry}
+                  onChange={(e) => setNewWorkspaceIndustry(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '10px 14px',
+                    borderRadius: 'var(--radius-md)',
+                    background: 'var(--bg-surface-elevated)',
+                    border: '1px solid var(--border-medium)',
+                    color: 'var(--text-primary)',
+                    fontSize: '0.88rem',
+                    outline: 'none',
+                  }}
+                >
+                  <option value="IT & Software Development">IT & Software Development</option>
+                  <option value="Digital Marketing & Creative Agency">Digital Marketing & Creative Agency</option>
+                  <option value="SaaS & Cloud Technology">SaaS & Cloud Technology</option>
+                  <option value="E-commerce & Retail">E-commerce & Retail</option>
+                  <option value="Consulting & Professional Services">Consulting & Professional Services</option>
+                  <option value="Finance & Fintech">Finance & Fintech</option>
+                  <option value="Education & EdTech">Education & EdTech</option>
+                  <option value="Healthcare & Wellness">Healthcare & Wellness</option>
+                  <option value="Real Estate & Architecture">Real Estate & Architecture</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+
+              <div style={{ marginBottom: '20px' }}>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
+                  What does this agency do? <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(AI uses this in Create Post)</span>
+                </label>
+                <textarea
+                  rows={3}
+                  placeholder="e.g. IT & software development company providing IT services and developing all types of web, mobile, and enterprise software applications."
+                  value={newWorkspaceWork}
+                  onChange={(e) => setNewWorkspaceWork(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '10px 14px',
+                    borderRadius: 'var(--radius-md)',
+                    background: 'rgba(255, 255, 255, 0.05)',
+                    border: '1px solid var(--border-medium)',
+                    color: 'var(--text-primary)',
+                    fontSize: '0.86rem',
+                    outline: 'none',
+                    resize: 'vertical',
+                    fontFamily: 'inherit',
                   }}
                 />
               </div>

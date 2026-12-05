@@ -43,6 +43,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
   const [fullName, setFullName] = useState('');
   const [agencyName, setAgencyName] = useState('');
   const [agencySlug, setAgencySlug] = useState('');
+  const [agencyIndustry, setAgencyIndustry] = useState('IT & Software Development');
+  const [agencyWork, setAgencyWork] = useState('');
   const [resetToken, setResetToken] = useState('');
   const [verifyToken, setVerifyToken] = useState('');
 
@@ -258,6 +260,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
             password,
             agencyName,
             agencySlug,
+            agencyIndustry,
+            agencyWork: agencyWork.trim() || undefined,
           });
           setSuccessMessage('Account verified successfully! Launching your portal...');
           setTimeout(() => {
@@ -748,6 +752,40 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
                         onChange={(e) => setAgencySlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]+/g, ''))}
                       />
                     </div>
+                  </div>
+
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label className="form-label">Agency Industry / Category</label>
+                    <select
+                      className="form-select"
+                      value={agencyIndustry}
+                      onChange={(e) => setAgencyIndustry(e.target.value)}
+                    >
+                      <option value="IT & Software Development">IT & Software Development</option>
+                      <option value="Digital Marketing & Creative Agency">Digital Marketing & Creative Agency</option>
+                      <option value="SaaS & Cloud Technology">SaaS & Cloud Technology</option>
+                      <option value="E-commerce & Retail">E-commerce & Retail</option>
+                      <option value="Consulting & Professional Services">Consulting & Professional Services</option>
+                      <option value="Finance & Fintech">Finance & Fintech</option>
+                      <option value="Education & EdTech">Education & EdTech</option>
+                      <option value="Healthcare & Wellness">Healthcare & Wellness</option>
+                      <option value="Real Estate & Architecture">Real Estate & Architecture</option>
+                      <option value="Other">Other</option>
+                    </select>
+                  </div>
+
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label className="form-label">
+                      What does your agency do? <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(Used by AI to write your posts)</span>
+                    </label>
+                    <textarea
+                      rows={2}
+                      className="form-input"
+                      placeholder="e.g. We provide IT services and develop all types of web, mobile, cloud, and enterprise software applications."
+                      value={agencyWork}
+                      onChange={(e) => setAgencyWork(e.target.value)}
+                      style={{ resize: 'vertical', minHeight: '64px' }}
+                    />
                   </div>
                 </>
               )}

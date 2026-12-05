@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 import { db } from '../db/connection.js';
 import { config } from '../config/index.js';
 import { UsageTrackerService } from '../services/usageTracker.service.js';
+import { BrandBrainService } from '../services/brandBrainService.js';
 import { EntitlementService } from '../services/entitlement.service.js';
 import { hashPassword } from '../services/auth/passwordService.js';
 
@@ -206,11 +207,14 @@ export class WorkspaceController {
         return;
       }
 
-      const { name, slug } = req.body;
+      const { name, slug, agencyIndustry, industry, agencyWork } = req.body;
       if (!name || typeof name !== 'string' || !name.trim()) {
         res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Workspace name is required.' } });
         return;
       }
+
+      const cleanIndustry = (agencyIndustry || industry || 'IT & Software Development').trim();
+      const cleanAgencyWork = typeof agencyWork === 'string' ? agencyWork.trim() : '';
 
       const baseSlug = (slug || name)
         .toLowerCase()
@@ -218,14 +222,18 @@ export class WorkspaceController {
         .replace(/(^-|-$)/g, '');
       const uniqueSlug = `${baseSlug || 'workspace'}-${Date.now().toString(36)}`;
       const newTenantId = crypto.randomUUID();
+      const defaultBrandId = crypto.randomUUID();
 
       await db.transaction(async (trx) => {
-        // 1. Insert tenant
+        // 1. Insert tenant with agency work metadata
         await trx('tenants').insert({
           id: newTenantId,
           name: name.trim(),
           slug: uniqueSlug,
-          settings: JSON.stringify({}),
+          settings: JSON.stringify({
+            agencyIndustry: cleanIndustry,
+            agencyWork: cleanAgencyWork,
+          }),
           created_at: new Date(),
           updated_at: new Date(),
         });
@@ -258,16 +266,34 @@ export class WorkspaceController {
           updated_at: now,
         });
 
-        // 4. Create default brand
+        // 4. Create default brand with industry & Brand Brain seeded from Agency Work
         await trx('brands').insert({
-          id: crypto.randomUUID(),
+          id: defaultBrandId,
           tenant_id: newTenantId,
-          name: `${name.trim()} Brand`,
-          slug: `${uniqueSlug}-brand`,
+          name: name.trim(),
+          slug: uniqueSlug,
+          industry: cleanIndustry,
           timezone: 'UTC',
           created_at: now,
           updated_at: now,
         });
+
+        await trx('brand_users').insert({
+          id: crypto.randomUUID(),
+          brand_id: defaultBrandId,
+          user_id: userId,
+          brand_role: 'brand_manager',
+        });
+
+        await BrandBrainService.seedBrandBrainForBrand(
+          {
+            brandId: defaultBrandId,
+            brandName: name.trim(),
+            industry: cleanIndustry,
+            agencyWork: cleanAgencyWork,
+          },
+          trx
+        );
       });
 
       res.status(201).json({

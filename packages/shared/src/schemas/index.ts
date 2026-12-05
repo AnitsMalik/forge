@@ -15,6 +15,8 @@ export const RegisterSchema = z.object({
     .string()
     .min(2)
     .regex(/^[a-z0-9-]+$/, 'Slug can only contain lowercase alphanumeric characters and hyphens'),
+  agencyIndustry: z.string().max(120).optional(),
+  agencyWork: z.string().max(1500).optional(),
 });
 
 export const LoginSchema = z.object({
@@ -66,6 +68,7 @@ export const CreateBrandSchema = z.object({
     .min(2)
     .regex(/^[a-z0-9-]+$/, 'Slug can only contain lowercase alphanumeric characters and hyphens'),
   industry: z.string().optional(),
+  businessWork: z.string().max(1500).optional(),
   websiteUrl: z.string().url('Must be a valid URL').optional().or(z.literal('')),
   timezone: z.string().default('UTC'),
 });
