@@ -1,6 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
-  Plus,
   PanelLeftClose,
   PanelLeftOpen,
   LogOut,
@@ -17,14 +16,13 @@ import { useAuth } from '../context/AuthContext.js';
 import { WorkspaceSwitcher } from './WorkspaceSwitcher.js';
 
 interface TopNavProps {
-  onNewPostClick: () => void;
+  onNewPostClick?: () => void;
   isSidebarCollapsed?: boolean;
   onToggleSidebar?: () => void;
   onNavigate?: (tab: string) => void;
 }
 
 export const TopNav: React.FC<TopNavProps> = ({
-  onNewPostClick,
   isSidebarCollapsed = false,
   onToggleSidebar,
   onNavigate,
@@ -130,11 +128,6 @@ export const TopNav: React.FC<TopNavProps> = ({
             <span>Connect Channels</span>
           </button>
         )}
-
-        <button className="btn btn-primary btn-sm top-nav-create-btn" onClick={onNewPostClick}>
-          <Plus size={16} />
-          <span className="top-nav-create-btn-text">Create Post</span>
-        </button>
 
         {user && (
           <div style={{ position: 'relative' }} ref={profileMenuRef}>
