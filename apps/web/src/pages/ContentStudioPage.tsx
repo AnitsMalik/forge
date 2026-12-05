@@ -1563,25 +1563,6 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
   ).length;
   const hashtagCount = (variants[activePlatform].match(/#[a-zA-Z0-9_]+/g) || []).length;
 
-  const quickInspirationPrompts = [
-    {
-      label: '🚀 Product Spotlight',
-      prompt: `Highlight the signature value and flagship capabilities of ${activeBrand?.name || 'our brand'} with a clear call to action`,
-    },
-    {
-      label: '💡 3 Industry Insights',
-      prompt: `Share 3 actionable industry insights and strategic takeaways from ${activeBrand?.name || 'our team'}`,
-    },
-    {
-      label: '🎁 Exclusive Offer',
-      prompt: `Announce a limited-time VIP offer from ${activeBrand?.name || 'our brand'} with urgency and key benefits`,
-    },
-    {
-      label: '🌟 Client Impact Story',
-      prompt: `Showcase measurable customer transformation and real-world results achieved with ${activeBrand?.name || 'our solutions'}`,
-    },
-  ];
-
   return (
     <div className="cs-studio-container animate-fade-in">
       {/* ===================================================================== */}
@@ -1905,41 +1886,27 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
                   <label className="form-label" style={{ fontSize: '0.74rem', marginBottom: '6px', display: 'block', fontWeight: 700 }}>
                     Seed Topic or Idea Hook
                   </label>
-                  <input
-                    type="text"
+                  <textarea
                     className="form-input"
+                    rows={4}
                     value={seedPrompt}
                     onChange={(e) => setSeedPrompt(e.target.value)}
                     placeholder={`Describe your topic, offer, or hook for ${activeBrand?.name || 'your brand'}...`}
-                    style={{ padding: '9px 12px', fontSize: '0.85rem' }}
+                    style={{
+                      padding: '10px 12px',
+                      fontSize: '0.85rem',
+                      lineHeight: 1.5,
+                      width: '100%',
+                      resize: 'vertical',
+                      minHeight: '96px',
+                    }}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
+                      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
                         e.preventDefault();
                         setCurrentStage(2);
                       }
                     }}
                   />
-                </div>
-
-                {/* 1-Click Inspiration Chips */}
-                <div>
-                  <div style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '6px' }}>
-                    Quick Inspiration Prompts:
-                  </div>
-                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                    {quickInspirationPrompts.map((item) => (
-                      <button
-                        key={item.label}
-                        type="button"
-                        className="cs-prompt-chip"
-                        onClick={() => {
-                          setSeedPrompt(item.prompt);
-                        }}
-                      >
-                        {item.label}
-                      </button>
-                    ))}
-                  </div>
                 </div>
 
                 {!showAllStages && (
