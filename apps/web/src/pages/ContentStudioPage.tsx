@@ -269,9 +269,8 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
   // Platform variant texts
   const [variants, setVariants] = useState(initialBrandDefaults.variants);
 
-  // Guided 5-Stage Content Creation Workflow State
-  const [currentStage, setCurrentStage] = useState<1 | 2 | 3 | 4 | 5>(1);
-  const [showAllStages, setShowAllStages] = useState(false);
+  // Unified Single-Page Content Creation Workflow State
+  const [_currentStage, setCurrentStage] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [scheduledDate, setScheduledDate] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() + 1);
@@ -1791,257 +1790,166 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
       )}
 
       {/* ===================================================================== */}
-      {/* 2. GUIDED 5-STAGE WORKFLOW STEPPER BAR                                */}
-      {/* ===================================================================== */}
-      <div className="cs-stepper-wrap">
-        {[
-          { num: 1, label: 'Idea & Brief', icon: null },
-          { num: 2, label: 'AI Copywriter', icon: Wand2 },
-          { num: 3, label: 'Multichannel', icon: Layers },
-          { num: 4, label: 'Visuals & Media', icon: ImageIcon },
-          { num: 5, label: 'Review & Schedule', icon: CalendarIcon },
-        ].map((st) => {
-          const isActive = currentStage === st.num;
-          const isCompleted = currentStage > st.num;
-          const StepIcon = st.icon;
-          return (
-            <button
-              key={st.num}
-              type="button"
-              className={`cs-step-btn step-${st.num} ${isActive ? 'active' : ''} ${isCompleted ? 'completed' : ''}`}
-              onClick={() => setCurrentStage(st.num as any)}
-            >
-              <span className="cs-step-num">
-                {isCompleted ? <Check size={10} strokeWidth={3} /> : st.num}
-              </span>
-              {StepIcon && <StepIcon size={12} className="cs-step-icon" />}
-              <span>{st.label}</span>
-            </button>
-          );
-        })}
-
-        <button
-          type="button"
-          className="cs-stepper-toggle"
-          onClick={() => setShowAllStages(!showAllStages)}
-          title={showAllStages ? 'Switch back to step-by-step guided mode' : 'Expand all 5 stages on one scrollable page'}
-        >
-          {showAllStages ? (
-            <>
-              <Layers size={13} color="var(--accent-primary)" />
-              <span>Guided Steps Mode</span>
-            </>
-          ) : (
-            <>
-              <Grid size={13} color="var(--accent-primary)" />
-              <span>Full Page View</span>
-            </>
-          )}
-        </button>
-      </div>
-
-      {/* ===================================================================== */}
-      {/* 3. MAIN WORKSPACE: 2-COLUMN GRID (55% EDITOR / 45% STICKY PREVIEW)    */}
+      {/* 2. MAIN WORKSPACE: SINGLE-PAGE 2-COLUMN GRID (EDITOR / LIVE PREVIEW)  */}
       {/* ===================================================================== */}
       <div className="cs-workspace-grid">
-        {/* LEFT COLUMN: GUIDED STAGES */}
+        {/* LEFT COLUMN: UNIFIED SINGLE-PAGE COMPOSER */}
         <div className="cs-editor-column">
           {/* ----------------------------------------------------------------- */}
-          {/* STAGE 1: IDEA & BRIEF                                             */}
+          {/* SECTION 1: POST BRIEF & AI WRITER                                 */}
           {/* ----------------------------------------------------------------- */}
-          {(showAllStages || currentStage === 1) && (
-            <div className={`cs-stage-card ${currentStage === 1 ? 'is-active' : ''}`}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                <div>
-                  <label className="form-label" style={{ fontSize: '0.74rem', marginBottom: '6px', display: 'block', fontWeight: 700 }}>
-                    Post / Campaign Title
-                  </label>
-                  <input
-                    type="text"
-                    className="form-input"
-                    value={title}
-                    onChange={(e) => {
-                      setTitle(e.target.value);
-                      setIsDirty(true);
-                    }}
-                    placeholder={`E.g., ${activeBrand?.name || 'Brand'} — Product Launch & Spotlight`}
-                    style={{ padding: '9px 12px', fontSize: '0.88rem', fontWeight: 600 }}
-                  />
-                </div>
-
-                <div>
-                  <label className="form-label" style={{ fontSize: '0.74rem', marginBottom: '6px', display: 'block', fontWeight: 700 }}>
-                    Seed Topic or Idea Hook
-                  </label>
-                  <textarea
-                    className="form-input"
-                    rows={4}
-                    value={seedPrompt}
-                    onChange={(e) => setSeedPrompt(e.target.value)}
-                    placeholder={`Describe your topic, offer, or hook for ${activeBrand?.name || 'your brand'}...`}
-                    style={{
-                      padding: '10px 12px',
-                      fontSize: '0.85rem',
-                      lineHeight: 1.5,
-                      width: '100%',
-                      resize: 'vertical',
-                      minHeight: '96px',
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-                        e.preventDefault();
-                        setCurrentStage(2);
-                      }
-                    }}
-                  />
-                </div>
-
-                {!showAllStages && (
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '6px' }}>
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-sm"
-                      onClick={() => setCurrentStage(2)}
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '7px 16px' }}
-                    >
-                      <span>Continue to AI Copywriter</span>
-                      <ChevronRight size={14} />
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* ----------------------------------------------------------------- */}
-          {/* STAGE 2: AI COPYWRITER & CO-PILOT                                 */}
-          {/* ----------------------------------------------------------------- */}
-          {(showAllStages || currentStage === 2) && (
-            <div className={`cs-stage-card ${currentStage === 2 ? 'is-active' : ''}`}>
+          <div id="cs-section-brief" className="cs-stage-card is-active">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '12px' }}>
+              <span style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
+                1. Post Brief &amp; AI Writer
+              </span>
               {brandCompliance && (
-                <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '10px' }}>
-                  <span
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '5px',
-                      padding: '3px 8px',
-                      borderRadius: '999px',
-                      background: 'rgba(16, 185, 129, 0.12)',
-                      border: '1px solid rgba(16, 185, 129, 0.3)',
-                      color: 'var(--accent-emerald)',
-                      fontSize: '0.72rem',
-                      fontWeight: 700,
-                    }}
-                  >
-                    <CheckCircle2 size={12} />
-                    <span>Brand Voice Verified</span>
-                  </span>
-                </div>
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    padding: '3px 8px',
+                    borderRadius: '999px',
+                    background: 'rgba(16, 185, 129, 0.12)',
+                    border: '1px solid rgba(16, 185, 129, 0.3)',
+                    color: 'var(--accent-emerald)',
+                    fontSize: '0.72rem',
+                    fontWeight: 700,
+                  }}
+                >
+                  <CheckCircle2 size={12} />
+                  <span>Brand Voice Verified</span>
+                </span>
               )}
+            </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '10px' }}>
-                  <div>
-                    <label className="form-label" style={{ fontSize: '0.74rem', marginBottom: '5px', display: 'block', fontWeight: 700 }}>
-                      Copywriting Tone
-                    </label>
-                    <select
-                      className="form-select"
-                      value={aiCopyStyle}
-                      onChange={(e) => setAiCopyStyle(e.target.value as any)}
-                      style={{ padding: '7px 10px', fontSize: '0.8rem', height: '36px', width: '100%', fontWeight: 600 }}
-                      title="Select copywriting tone"
-                    >
-                      <option value="promotional_launch">🛍️ Promotional Launch</option>
-                      <option value="thought_leadership">💡 Thought Leadership</option>
-                      <option value="educational_tips">📚 Educational Tips</option>
-                      <option value="viral_hook">🔥 Viral Hook</option>
-                    </select>
-                  </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <div>
+                <label className="form-label" style={{ fontSize: '0.74rem', marginBottom: '6px', display: 'block', fontWeight: 700 }}>
+                  Post / Campaign Title
+                </label>
+                <input
+                  type="text"
+                  className="form-input"
+                  value={title}
+                  onChange={(e) => {
+                    setTitle(e.target.value);
+                    setIsDirty(true);
+                  }}
+                  placeholder={`E.g., ${activeBrand?.name || 'Brand'} — Product Launch & Spotlight`}
+                  style={{ padding: '9px 12px', fontSize: '0.88rem', fontWeight: 600 }}
+                />
+              </div>
 
-                  <div>
-                    <label className="form-label" style={{ fontSize: '0.74rem', marginBottom: '5px', display: 'block', fontWeight: 700 }}>
-                      Content Format
-                    </label>
-                    <select
-                      className="form-select"
-                      value={selectedFormat}
-                      onChange={(e) => {
-                        const fmtId = e.target.value as AiContentType;
-                        setSelectedFormat(fmtId);
-                        const found = AI_CONTENT_FORMATS.find((f) => f.id === fmtId);
-                        if (found) setActivePlatform(found.defaultPlat);
-                      }}
-                      style={{ padding: '7px 10px', fontSize: '0.8rem', height: '36px', width: '100%', fontWeight: 600 }}
-                      title="Select content format"
-                    >
-                      {AI_CONTENT_FORMATS.map((fmt) => (
-                        <option key={fmt.id} value={fmt.id}>
-                          {fmt.icon} {fmt.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+              <div>
+                <label className="form-label" style={{ fontSize: '0.74rem', marginBottom: '6px', display: 'block', fontWeight: 700 }}>
+                  Seed Topic or Idea Hook
+                </label>
+                <textarea
+                  className="form-input"
+                  rows={4}
+                  value={seedPrompt}
+                  onChange={(e) => setSeedPrompt(e.target.value)}
+                  placeholder={`Describe your topic, offer, or hook for ${activeBrand?.name || 'your brand'}...`}
+                  style={{
+                    padding: '10px 12px',
+                    fontSize: '0.85rem',
+                    lineHeight: 1.5,
+                    width: '100%',
+                    resize: 'vertical',
+                    minHeight: '96px',
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                      e.preventDefault();
+                      handleGenerateFormat(selectedFormat);
+                    }
+                  }}
+                />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '10px' }}>
+                <div>
+                  <label className="form-label" style={{ fontSize: '0.74rem', marginBottom: '5px', display: 'block', fontWeight: 700 }}>
+                    Copywriting Tone
+                  </label>
+                  <select
+                    className="form-select"
+                    value={aiCopyStyle}
+                    onChange={(e) => setAiCopyStyle(e.target.value as any)}
+                    style={{ padding: '7px 10px', fontSize: '0.8rem', height: '36px', width: '100%', fontWeight: 600 }}
+                    title="Select copywriting tone"
+                  >
+                    <option value="promotional_launch">🛍️ Promotional Launch</option>
+                    <option value="thought_leadership">💡 Thought Leadership</option>
+                    <option value="educational_tips">📚 Educational Tips</option>
+                    <option value="viral_hook">🔥 Viral Hook</option>
+                  </select>
                 </div>
 
-                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    onClick={() => handleGenerateFormat(selectedFormat)}
-                    disabled={isGenerating}
-                    style={{ flex: 1, minWidth: '160px', height: '36px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontWeight: 700 }}
+                <div>
+                  <label className="form-label" style={{ fontSize: '0.74rem', marginBottom: '5px', display: 'block', fontWeight: 700 }}>
+                    Content Format
+                  </label>
+                  <select
+                    className="form-select"
+                    value={selectedFormat}
+                    onChange={(e) => {
+                      const fmtId = e.target.value as AiContentType;
+                      setSelectedFormat(fmtId);
+                      const found = AI_CONTENT_FORMATS.find((f) => f.id === fmtId);
+                      if (found) setActivePlatform(found.defaultPlat);
+                    }}
+                    style={{ padding: '7px 10px', fontSize: '0.8rem', height: '36px', width: '100%', fontWeight: 600 }}
+                    title="Select content format"
                   >
-                    <Sparkles size={14} />
-                    <span>{isGenerating ? 'Synthesizing...' : `Generate for ${activePlatform.toUpperCase()}`}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={handleAiGenerate}
-                    disabled={isGenerating}
-                    style={{ flex: 1, minWidth: '160px', height: '36px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontWeight: 600 }}
-                    title="Generate tailored copy for all 5 platforms simultaneously"
-                  >
-                    <Layers size={14} color="var(--accent-primary)" />
-                    <span>Generate All 5 Channels</span>
-                  </button>
+                    {AI_CONTENT_FORMATS.map((fmt) => (
+                      <option key={fmt.id} value={fmt.id}>
+                        {fmt.icon} {fmt.label}
+                      </option>
+                    ))}
+                  </select>
                 </div>
+              </div>
 
-                {!showAllStages && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '6px' }}>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={() => setCurrentStage(1)}
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                    >
-                      <ChevronLeft size={14} />
-                      <span>Back: Brief</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-sm"
-                      onClick={() => setCurrentStage(3)}
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '7px 16px' }}
-                    >
-                      <span>Continue to Multichannel</span>
-                      <ChevronRight size={14} />
-                    </button>
-                  </div>
-                )}
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => handleGenerateFormat(selectedFormat)}
+                  disabled={isGenerating}
+                  style={{ flex: 1, minWidth: '160px', height: '36px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontWeight: 700 }}
+                >
+                  <Sparkles size={14} />
+                  <span>{isGenerating ? 'Synthesizing...' : `Generate for ${activePlatform.toUpperCase()}`}</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={handleAiGenerate}
+                  disabled={isGenerating}
+                  style={{ flex: 1, minWidth: '160px', height: '36px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontWeight: 600 }}
+                  title="Generate tailored copy for all 5 platforms simultaneously"
+                >
+                  <Layers size={14} color="var(--accent-primary)" />
+                  <span>Generate All 5 Channels</span>
+                </button>
               </div>
             </div>
-          )}
+          </div>
 
           {/* ----------------------------------------------------------------- */}
-          {/* STAGE 3: MULTICHANNEL CUSTOMIZATION                               */}
+          {/* SECTION 2: CHANNELS & COPY                                        */}
           {/* ----------------------------------------------------------------- */}
-          {(showAllStages || currentStage === 3) && (
-            <div className={`cs-stage-card ${currentStage === 3 ? 'is-active' : ''}`}>
-              {/* Platform Switcher Tabs Bar */}
+          <div id="cs-section-copy" className="cs-stage-card">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
+              <span style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
+                2. Channels &amp; Caption Copy
+              </span>
+            </div>
+            {/* Platform Switcher Tabs Bar */}
               <div className="cs-channel-tabs-bar">
                 {(['facebook', 'instagram', 'x_twitter', 'linkedin', 'tiktok', 'youtube', 'pinterest'] as const).map((plat) => {
                   const isActive = activePlatform === plat;
@@ -2154,9 +2062,9 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm"
-                    onClick={() => setCurrentStage(4)}
+                    onClick={() => document.getElementById('cs-section-visuals')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
                     style={{ fontSize: '0.72rem', padding: '3px 8px' }}
-                    title="Change or edit media in Stage 4"
+                    title="Jump to Visuals & Media"
                   >
                     Change Media
                   </button>
@@ -2335,64 +2243,17 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
                   </select>
                 </div>
               </div>
-
-              {!showAllStages && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '16px', flexWrap: 'wrap', gap: '8px' }}>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => setCurrentStage(2)}
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                  >
-                    <ChevronLeft size={14} />
-                    <span>Back: Copywriter</span>
-                  </button>
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      onClick={handleSaveDraft}
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '7px 14px', fontWeight: 700 }}
-                      title="Save this post as a draft"
-                    >
-                      <Bookmark size={13} />
-                      <span>Save Draft</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={() => setCurrentStage(4)}
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '7px 12px' }}
-                      title="Adjust media in Visuals Studio"
-                    >
-                      <span>Media Studio</span>
-                      <ImageIcon size={13} />
-                    </button>
-
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-sm"
-                      onClick={() => setCurrentStage(5)}
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '7px 18px', fontWeight: 750 }}
-                      title="Review post and publish or schedule across social channels"
-                    >
-                      <span>Review &amp; Publish</span>
-                      <ChevronRight size={14} />
-                    </button>
-                  </div>
-                </div>
-              )}
             </div>
-          )}
 
           {/* ----------------------------------------------------------------- */}
-          {/* STAGE 4: VISUALS & MEDIA STUDIO                                   */}
+          {/* SECTION 3: VISUALS & MEDIA                                        */}
           {/* ----------------------------------------------------------------- */}
-          {(showAllStages || currentStage === 4) && (
-            <div className={`cs-stage-card ${currentStage === 4 ? 'is-active' : ''}`}>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '6px', marginBottom: '12px' }}>
+          <div id="cs-section-visuals" className="cs-stage-card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+              <span style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
+                3. Visuals &amp; Media
+              </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
@@ -2413,6 +2274,7 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
                   <span>Gallery ({designCreations.length})</span>
                 </button>
               </div>
+            </div>
 
               {/* 4 Creative Studio Actions */}
               <div className="cs-creative-actions-grid" style={{ marginBottom: '14px' }}>
@@ -2716,38 +2578,17 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
                   </div>
                 )}
               </div>
-
-              {!showAllStages && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '14px' }}>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => setCurrentStage(3)}
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                  >
-                    <ChevronLeft size={14} />
-                    <span>Back: Multichannel</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    onClick={() => setCurrentStage(5)}
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '7px 16px' }}
-                  >
-                    <span>Continue to Review &amp; Schedule</span>
-                    <ChevronRight size={14} />
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
+          </div>
 
           {/* ----------------------------------------------------------------- */}
-          {/* STAGE 5: REVIEW & SCHEDULE / PUBLISH                              */}
+          {/* SECTION 4: PUBLISH & SCHEDULE                                     */}
           {/* ----------------------------------------------------------------- */}
-          {(showAllStages || currentStage === 5) && (
-            <div className={`cs-stage-card ${currentStage === 5 ? 'is-active' : ''}`}>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '6px', marginBottom: '12px' }}>
+          <div id="cs-section-publish" className="cs-stage-card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+              <span style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
+                4. Publish &amp; Schedule
+              </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
@@ -2765,6 +2606,7 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
                   Clear
                 </button>
               </div>
+            </div>
 
               {/* Target Channel Cards */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '8px', marginBottom: '16px' }}>
@@ -2879,22 +2721,7 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
                   </button>
                 </div>
               </div>
-
-              {!showAllStages && (
-                <div style={{ display: 'flex', justifyContent: 'flex-start', marginTop: '6px' }}>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => setCurrentStage(4)}
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                  >
-                    <ChevronLeft size={14} />
-                    <span>Back: Visuals</span>
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
+          </div>
         </div>
 
         {/* =================================================================== */}
