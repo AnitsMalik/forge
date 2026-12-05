@@ -59,9 +59,7 @@ export const config = {
       'http://localhost:4000/api/v1/integrations/meta/callback',
     devAccessToken: process.env.META_DEV_ACCESS_TOKEN || '',
     testMode:
-      process.env.META_TEST_MODE === 'false'
-        ? false
-        : process.env.META_TEST_MODE === 'true' || !process.env.META_APP_ID || process.env.NODE_ENV === 'test',
+      process.env.META_TEST_MODE === 'true' || process.env.NODE_ENV === 'test',
   },
   stripe: {
     secretKey: process.env.STRIPE_SECRET_KEY || '',

@@ -56,7 +56,7 @@ export class MetaTokenManager {
     const appSecret = metaCreds.appSecret || config.meta.appSecret;
     const finalRedirect = redirectUri || metaCreds.oauthRedirectUri || config.meta.oauthRedirectUri;
 
-    if (code.startsWith('mock_') || config.meta.testMode) {
+    if (code.startsWith('mock_') || (!appId && config.meta.testMode)) {
       return {
         accessToken: 'mock_code_exchanged_token',
         expiresIn: 3600,
@@ -96,7 +96,7 @@ export class MetaTokenManager {
     const appId = metaCreds.appId || config.meta.appId;
     const appSecret = metaCreds.appSecret || config.meta.appSecret;
 
-    if (shortLivedToken.startsWith('mock_') || config.meta.testMode) {
+    if (shortLivedToken.startsWith('mock_') || (!appId && config.meta.testMode)) {
       return {
         accessToken: 'mock_long_lived_60d_token',
         expiresIn: 5184000, // 60 days

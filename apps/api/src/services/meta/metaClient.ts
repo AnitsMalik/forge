@@ -9,7 +9,7 @@ export interface MetaClientOptions {
 export class MetaClient {
   private version: string;
   private baseUrl: string;
-  private testMode: boolean;
+  private explicitTestMode?: boolean;
 
   // In-memory mock response registry for automated tests
   private static mockHandlers: Map<string, (params: any, body: any) => any> = new Map();
@@ -18,7 +18,11 @@ export class MetaClient {
     this.version = options.graphApiVersion || config.meta.graphApiVersion || 'v20.0';
     const base = process.env.META_GRAPH_API_BASE_URL || (config.meta as any).graphApiBaseUrl || 'https://graph.facebook.com';
     this.baseUrl = `${base.replace(/\/$/, '')}/${this.version}`;
-    this.testMode = options.testMode !== undefined ? options.testMode : config.meta.testMode;
+    this.explicitTestMode = options.testMode;
+  }
+
+  private get testMode(): boolean {
+    return this.explicitTestMode !== undefined ? this.explicitTestMode : config.meta.testMode;
   }
 
   public static registerMock(pattern: string, handler: (params: any, body: any) => any): void {
@@ -40,7 +44,8 @@ export class MetaClient {
 
   private checkMock(endpoint: string, params?: any, body?: any, accessToken?: string): { handled: boolean; data?: any } {
     const isMockToken = typeof accessToken === 'string' && accessToken.startsWith('mock_');
-    if (!this.testMode && !isMockToken && MetaClient.mockHandlers.size === 0) {
+    const activeTestMode = this.testMode;
+    if (!activeTestMode && !isMockToken && MetaClient.mockHandlers.size === 0) {
       return { handled: false };
     }
 
@@ -55,7 +60,7 @@ export class MetaClient {
     // LIVE MODE SAFETY: a mock_ credential must never receive fabricated success responses outside
     // test mode. Previously this silently returned fake IDs like `fb_post_<ts>` which were then
     // recorded as real published posts.
-    if (!this.testMode && isMockToken) {
+    if (!activeTestMode && isMockToken) {
       throw normalizeMetaError({
         status: 401,
         code: 190,
@@ -64,7 +69,7 @@ export class MetaClient {
       });
     }
 
-    if (this.testMode) {
+    if (activeTestMode) {
       const cleanEndpoint = endpoint.replace(/^\/+/, '');
 
       if (cleanEndpoint.includes('oauth/access_token')) {

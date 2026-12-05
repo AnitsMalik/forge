@@ -129,6 +129,9 @@ class PlatformOAuthConfigService {
       if (resolved.redirectUri) {
         config.meta.oauthRedirectUri = resolved.redirectUri;
       }
+      if (resolved.clientSecret && process.env.META_TEST_MODE !== 'true' && process.env.NODE_ENV !== 'test') {
+        config.meta.testMode = false;
+      }
     }
   }
 
