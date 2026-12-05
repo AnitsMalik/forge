@@ -1918,18 +1918,8 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
           {/* ----------------------------------------------------------------- */}
           {(showAllStages || currentStage === 2) && (
             <div className={`cs-stage-card ${currentStage === 2 ? 'is-active' : ''}`}>
-              <div className="cs-stage-header">
-                <div className="cs-stage-title-wrap">
-                  <span className="cs-stage-badge">Stage 02</span>
-                  <div>
-                    <h3 className="cs-stage-title">AI Copywriter &amp; Co-Pilot</h3>
-                    <p className="cs-stage-desc">
-                      Generate high-converting content with Brand Kit voice compliance
-                    </p>
-                  </div>
-                </div>
-
-                {brandCompliance && (
+              {brandCompliance && (
+                <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '10px' }}>
                   <span
                     style={{
                       display: 'inline-flex',
@@ -1947,8 +1937,8 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
                     <CheckCircle2 size={12} />
                     <span>Brand Voice Verified</span>
                   </span>
-                )}
-              </div>
+                </div>
+              )}
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '10px' }}>
@@ -2051,18 +2041,6 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
           {/* ----------------------------------------------------------------- */}
           {(showAllStages || currentStage === 3) && (
             <div className={`cs-stage-card ${currentStage === 3 ? 'is-active' : ''}`}>
-              <div className="cs-stage-header">
-                <div className="cs-stage-title-wrap">
-                  <span className="cs-stage-badge">Stage 03</span>
-                  <div>
-                    <h3 className="cs-stage-title">Multichannel Customization</h3>
-                    <p className="cs-stage-desc">
-                      Tailor copy per channel with instant character limits &amp; AI transform tools
-                    </p>
-                  </div>
-                </div>
-              </div>
-
               {/* Platform Switcher Tabs Bar */}
               <div className="cs-channel-tabs-bar">
                 {(['facebook', 'instagram', 'x_twitter', 'linkedin', 'tiktok', 'youtube', 'pinterest'] as const).map((plat) => {
@@ -2414,38 +2392,26 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
           {/* ----------------------------------------------------------------- */}
           {(showAllStages || currentStage === 4) && (
             <div className={`cs-stage-card ${currentStage === 4 ? 'is-active' : ''}`}>
-              <div className="cs-stage-header">
-                <div className="cs-stage-title-wrap">
-                  <span className="cs-stage-badge">Stage 04</span>
-                  <div>
-                    <h3 className="cs-stage-title">Visuals &amp; Creative Studio</h3>
-                    <p className="cs-stage-desc">
-                      Generate branded graphics, launch Canva/Reel studios, or reuse brand library assets
-                    </p>
-                  </div>
-                </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '6px', marginBottom: '12px' }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setIsUrlInputOpen(!isUrlInputOpen)}
+                  style={{ padding: '4px 10px', fontSize: '0.74rem' }}
+                >
+                  <LinkIcon size={12} />
+                  <span>URL</span>
+                </button>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => setIsUrlInputOpen(!isUrlInputOpen)}
-                    style={{ padding: '4px 10px', fontSize: '0.74rem' }}
-                  >
-                    <LinkIcon size={12} />
-                    <span>URL</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={openMediaSelector}
-                    style={{ padding: '4px 10px', fontSize: '0.74rem' }}
-                  >
-                    <Grid size={12} color="var(--accent-primary)" />
-                    <span>Gallery ({designCreations.length})</span>
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={openMediaSelector}
+                  style={{ padding: '4px 10px', fontSize: '0.74rem' }}
+                >
+                  <Grid size={12} color="var(--accent-primary)" />
+                  <span>Gallery ({designCreations.length})</span>
+                </button>
               </div>
 
               {/* 4 Creative Studio Actions */}
@@ -2781,35 +2747,23 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
           {/* ----------------------------------------------------------------- */}
           {(showAllStages || currentStage === 5) && (
             <div className={`cs-stage-card ${currentStage === 5 ? 'is-active' : ''}`}>
-              <div className="cs-stage-header">
-                <div className="cs-stage-title-wrap">
-                  <span className="cs-stage-badge">Stage 05</span>
-                  <div>
-                    <h3 className="cs-stage-title">Review &amp; Schedule Workflow</h3>
-                    <p className="cs-stage-desc">
-                      Select target publishing channels and choose to save as draft, schedule for later, or publish live
-                    </p>
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={selectAllLiveChannels}
-                    style={{ padding: '3px 8px', fontSize: '0.72rem' }}
-                  >
-                    Select All
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={deselectAllLiveChannels}
-                    style={{ padding: '3px 8px', fontSize: '0.72rem' }}
-                  >
-                    Clear
-                  </button>
-                </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '6px', marginBottom: '12px' }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={selectAllLiveChannels}
+                  style={{ padding: '3px 8px', fontSize: '0.72rem' }}
+                >
+                  Select All
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={deselectAllLiveChannels}
+                  style={{ padding: '3px 8px', fontSize: '0.72rem' }}
+                >
+                  Clear
+                </button>
               </div>
 
               {/* Target Channel Cards */}
