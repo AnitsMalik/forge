@@ -5,7 +5,6 @@ import {
   LogOut,
   CheckCircle,
   AlertCircle,
-  Sparkles,
   ChevronDown,
   CreditCard,
   Users,
@@ -96,7 +95,6 @@ export const TopNav: React.FC<TopNavProps> = ({
               transition: 'all 0.2s ease',
             }}
           >
-            <Sparkles size={13} color="var(--accent-primary)" />
             <span style={{ textTransform: 'capitalize' }}>
               {tenant?.subscriptionTier ? `${tenant.subscriptionTier.replace(/_/g, ' ')}` : 'Billing'}
             </span>

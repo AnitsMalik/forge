@@ -1590,7 +1590,6 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
                   gap: '4px',
                 }}
               >
-                <Sparkles size={11} />
                 {activeBrand?.name || 'Active Brand'}
               </span>
             </h1>
@@ -1796,7 +1795,7 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
       {/* ===================================================================== */}
       <div className="cs-stepper-wrap">
         {[
-          { num: 1, label: 'Idea & Brief', icon: Sparkles },
+          { num: 1, label: 'Idea & Brief', icon: null },
           { num: 2, label: 'AI Copywriter', icon: Wand2 },
           { num: 3, label: 'Multichannel', icon: Layers },
           { num: 4, label: 'Visuals & Media', icon: ImageIcon },
@@ -1815,7 +1814,7 @@ export const ContentStudioPage: React.FC<ContentStudioProps> = ({ initialPost, i
               <span className="cs-step-num">
                 {isCompleted ? <Check size={10} strokeWidth={3} /> : st.num}
               </span>
-              <StepIcon size={12} className="cs-step-icon" />
+              {StepIcon && <StepIcon size={12} className="cs-step-icon" />}
               <span>{st.label}</span>
             </button>
           );
